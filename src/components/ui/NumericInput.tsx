@@ -1,0 +1,73 @@
+"use client";
+
+import { useState, type ChangeEvent, type InputHTMLAttributes } from "react";
+import { cleanNumberTyping, sameTypedNumber, toLatinDigits } from "@/lib/digits";
+
+type Props = InputHTMLAttributes<HTMLInputElement>;
+
+/**
+ * A box people type numbers into (amounts, sizes, phone numbers, codes).
+ * Arabic-Indic (١٢٣) and Persian (۱۲۳) digits are turned into 1 2 3 as they
+ * are typed or pasted, so the box shows — and the form sends — Latin digits.
+ *
+ * A browser's own number box (type="number") silently throws Arabic digits
+ * away, so `type="number"` is drawn as a text box with the number keyboard
+ * (inputMode "decimal") that keeps only digits, a point and a minus sign —
+ * the same characters a number box accepts. `min` and a whole-number `step`
+ * become a `pattern`, so a form still refuses a negative value (or a fraction
+ * where only whole numbers make sense). Every other box (tel, inputMode numeric/decimal) only has its digits
+ * converted; everything else typed is left for the form's own checks.
+ */
+export function NumericInput({ type, min, max, step, inputMode, pattern, onChange, value, ...props }: Props) {
+  const isNumberBox = type === "number";
+  // A calculator keeps a number, not text, so "5." or an emptied box would
+  // snap straight back to "5" / "0". Like the browser's number box, keep
+  // what was typed while it still means the same number as `value`.
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown =
+    isNumberBox && value !== undefined && draft !== null && sameTypedNumber(draft, value)
+      ? draft
+      : value;
+
+  function handleChange(e: ChangeEvent<HTMLInputElement>) {
+    const typed = e.target.value;
+    const clean = isNumberBox ? cleanNumberTyping(typed) : toLatinDigits(typed);
+    if (clean !== typed) e.target.value = clean;
+    setDraft(clean);
+    onChange?.(e);
+  }
+
+  if (!isNumberBox) {
+    return (
+      <input
+        type={type}
+        min={min}
+        max={max}
+        step={step}
+        inputMode={inputMode}
+        pattern={pattern}
+        value={value}
+        onChange={handleChange}
+        {...props}
+      />
+    );
+  }
+
+  const allowNegative = min == null || Number(min) < 0;
+  // Money keeps baisa (3 decimals), so a point is allowed unless the box says
+  // whole numbers only with a whole-number step (bedrooms, years built).
+  const allowFraction = step == null || step === "any" || !Number.isInteger(Number(step));
+  const numberPattern =
+    pattern ?? `${allowNegative ? "-?" : ""}[0-9]*${allowFraction ? "(\\.[0-9]*)?" : ""}`;
+
+  return (
+    <input
+      type="text"
+      inputMode={inputMode ?? (allowFraction ? "decimal" : "numeric")}
+      pattern={numberPattern}
+      value={shown}
+      onChange={handleChange}
+      {...props}
+    />
+  );
+}

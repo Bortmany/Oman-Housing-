@@ -118,12 +118,12 @@ export function PropertyForm({
         <div className="grid gap-4 sm:grid-cols-4">
           <div>
             <Label htmlFor="bedrooms">{t("property.bedrooms")}</Label>
-            <Input id="bedrooms" name="bedrooms" type="number" min={0}
+            <Input id="bedrooms" name="bedrooms" type="number" min={0} step={1}
               defaultValue={typedOr(typed, "bedrooms", String(defaults.bedrooms ?? ""))} />
           </div>
           <div>
             <Label htmlFor="bathrooms">{t("property.bathrooms")}</Label>
-            <Input id="bathrooms" name="bathrooms" type="number" min={0}
+            <Input id="bathrooms" name="bathrooms" type="number" min={0} step={1}
               defaultValue={typedOr(typed, "bathrooms", String(defaults.bathrooms ?? ""))} />
           </div>
           <div>
@@ -141,7 +141,7 @@ export function PropertyForm({
         <div className="grid gap-4 sm:grid-cols-4">
           <div>
             <Label htmlFor="yearBuilt">{t("property.yearBuilt")}</Label>
-            <Input id="yearBuilt" name="yearBuilt" type="number" min={1900} max={2100}
+            <Input id="yearBuilt" name="yearBuilt" type="number" step={1} min={1900} max={2100}
               defaultValue={typedOr(typed, "yearBuilt", String(defaults.yearBuilt ?? ""))} />
           </div>
           <div>

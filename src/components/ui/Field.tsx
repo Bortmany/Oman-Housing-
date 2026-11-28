@@ -3,6 +3,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+import { NumericInput } from "./NumericInput";
 
 // min-h-11 keeps every field at least 44px tall — a comfortable thumb target.
 const inputBase =
@@ -45,8 +46,17 @@ export function Input({
   error,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
+  // Number, phone and code boxes turn Arabic/Persian digits into 0–9 as they
+  // are typed (a plain number box would silently drop them).
+  const numeric =
+    props.type === "number" ||
+    props.type === "tel" ||
+    props.inputMode === "numeric" ||
+    props.inputMode === "decimal" ||
+    props.inputMode === "tel";
+  const Box = numeric ? NumericInput : "input";
   return (
-    <input
+    <Box
       className={fieldClass(error, className)}
       aria-invalid={error || undefined}
       {...props}

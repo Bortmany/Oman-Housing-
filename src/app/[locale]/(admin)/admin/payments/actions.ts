@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "@/i18n/navigation";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { requireAdmin } from "@/lib/require-admin";
+import { toLatinDigits } from "@/lib/digits";
 import { featureByHand, stopFeaturing } from "@/lib/payments/core";
 import { settlePayment } from "@/lib/payments/service";
 
@@ -34,11 +35,12 @@ export async function featureByHandAction(formData: FormData): Promise<void> {
   if (!g) return back("error=failed");
   if ("tooMany" in g) return back("error=tooMany");
 
-  const days = /^\d{1,3}$/.test(text(formData.get("days"), 6)) ? Number(text(formData.get("days"), 6)) : NaN;
+  const typedDays = toLatinDigits(text(formData.get("days"), 6));
+  const days = /^\d{1,3}$/.test(typedDays) ? Number(typedDays) : NaN;
   const result = await featureByHand(g.session.user.id, {
     listingId: text(formData.get("listingId"), 64),
     days,
-    amount: text(formData.get("amount"), 20).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)),
+    amount: toLatinDigits(text(formData.get("amount"), 20)),
     note: text(formData.get("note"), 300),
   });
   return back(result.ok ? "done=hand" : `error=${result.error}`);

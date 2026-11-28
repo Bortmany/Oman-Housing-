@@ -7,6 +7,8 @@
 //   - whatever is shown always carries the "Ad · إعلان" label;
 //   - the link can only ever be an https address.
 
+import { toLatinDigits } from "../digits";
+
 export const AD_SLOTS = [
   "HOME_BAND",
   "MARKET_SIDEBAR",
@@ -219,7 +221,7 @@ export function parseCampaignInput(
   if (!startsAt || !endsAt || endsAt.getTime() <= startsAt.getTime()) return { ok: false, error: "dates" };
 
   let agreedPrice: string | null = null;
-  const price = input.agreedPrice.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  const price = toLatinDigits(input.agreedPrice.trim());
   if (price) {
     if (!/^\d{1,6}(\.\d{1,3})?$/.test(price)) return { ok: false, error: "price" };
     agreedPrice = price;
