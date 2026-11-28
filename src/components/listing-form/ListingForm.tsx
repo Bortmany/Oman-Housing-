@@ -118,6 +118,46 @@ export function ListingForm({
   }, [photos]);
   const busy = stage !== null;
 
+  // ----- the phone's floating Submit bar -----
+  // On a phone the primary button floats at the bottom of the screen while the
+  // form is in view, so it is always under the thumb on a long form. It is one
+  // compact row (just the primary button) and it steps aside as soon as the
+  // form's own end — with "Save as draft" and the review note — scrolls into
+  // view, so nothing at the end of the form is ever hidden behind it. While it
+  // floats, the page keeps a matching gap at the bottom when it scrolls a box
+  // into view (scroll-padding), so a focused box never lands under the bar.
+  const formRef = useRef<HTMLFormElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [formInView, setFormInView] = useState(false);
+  const [endInView, setEndInView] = useState(false);
+  const floating = formInView && !endInView;
+  useEffect(() => {
+    const form = formRef.current;
+    const end = endRef.current;
+    if (!form || !end || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.target === form) setFormInView(e.isIntersecting);
+        if (e.target === end) setEndInView(e.isIntersecting);
+      }
+    });
+    io.observe(form);
+    io.observe(end);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!floating || !bar) return;
+    const root = document.documentElement;
+    const before = root.style.scrollPaddingBottom;
+    const fit = () => { root.style.scrollPaddingBottom = bar.offsetHeight > 0 ? `${bar.offsetHeight + 8}px` : before; };
+    fit();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    ro?.observe(bar);
+    return () => { ro?.disconnect(); root.style.scrollPaddingBottom = before; };
+  }, [floating]);
+
   // ----- the browser's own draft (this device only, never the server) -----
   const storageKey = DRAFT_PREFIX + draftKey;
   useEffect(() => {
@@ -476,12 +516,14 @@ export function ListingForm({
     : stage === "sending" ? tf("sending")
     : null;
   const primaryIntent: "submit" | "save" = mode === "create" || isDraft ? "submit" : "save";
+  const primaryLabel = submitLabel ?? (primaryIntent === "submit" ? tf("submit") : tf("saveChanges"));
 
   return (
     <form
       noValidate
       onSubmit={(e) => { e.preventDefault(); void run(primaryIntent); }}
       id="listing-form"
+      ref={formRef}
       className="space-y-6"
     >
       {foundDraft && (
@@ -709,12 +751,12 @@ export function ListingForm({
         </Card>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t border-stone-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-0 dark:border-stone-800 dark:bg-stone-950/95 sm:dark:bg-transparent">
+      <div ref={endRef} className="space-y-2">
         {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900 ring-1 ring-rose-600/30 dark:bg-rose-950 dark:text-rose-100">{formError}</p>}
         {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-100">{notice}</p>}
         <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
           <Button type="submit" disabled={busy} className="w-full sm:w-auto" aria-busy={busy}>
-            {submitLabel ?? (primaryIntent === "submit" ? tf("submit") : tf("saveChanges"))}
+            {primaryLabel}
           </Button>
           {primaryIntent === "submit" && (
             <Button type="button" variant="secondary" disabled={busy} className="w-full sm:w-auto" onClick={() => void run("draft")}>
@@ -725,6 +767,20 @@ export function ListingForm({
         <p className="text-xs text-stone-500 dark:text-stone-400">
           {isLive ? tf("editNotice") : tf("submitNotice")}
         </p>
+      </div>
+
+      {/* Phone only: the floating copy of the primary button (see above). It
+          is a fixed layer, shown only while the form's own end is off screen,
+          so the two buttons are never on screen together. */}
+      <div
+        ref={barRef}
+        hidden={!floating}
+        className="fixed inset-x-0 bottom-0 z-20 space-y-2 border-t border-stone-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:hidden dark:border-stone-800 dark:bg-stone-950/95"
+      >
+        {formError && <p aria-hidden="true" className="line-clamp-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900 ring-1 ring-rose-600/30 dark:bg-rose-950 dark:text-rose-100">{formError}</p>}
+        <Button type="submit" disabled={busy} className="w-full" aria-busy={busy}>
+          {primaryLabel}
+        </Button>
       </div>
     </form>
   );
