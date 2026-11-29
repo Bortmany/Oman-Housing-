@@ -614,7 +614,7 @@ export function ListingForm({
           </div>
           <div>
             <Label htmlFor="field-yearBuilt">{ta("property.yearBuilt")}{opt}</Label>
-            <Input id="field-yearBuilt" inputMode="numeric" value={v("yearBuilt")} disabled={busy}
+            <Input id="field-yearBuilt" type="number" min={0} step={1} value={v("yearBuilt")} disabled={busy}
               onChange={(e) => set("yearBuilt", e.target.value)} placeholder={ta("examples.yearBuilt")}
               error={invalid("yearBuilt")} />
             <FieldError>{errText(errors.yearBuilt)}</FieldError>
@@ -662,21 +662,21 @@ export function ListingForm({
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <Label htmlFor="field-bedrooms">{ta("property.bedrooms")}{opt}</Label>
-            <Input id="field-bedrooms" inputMode="numeric" value={v("bedrooms")} disabled={busy}
+            <Input id="field-bedrooms" type="number" min={0} step={1} value={v("bedrooms")} disabled={busy}
               onChange={(e) => set("bedrooms", e.target.value)} placeholder={ta("examples.bedrooms")}
               error={invalid("bedrooms")} />
             <FieldError>{errText(errors.bedrooms)}</FieldError>
           </div>
           <div>
             <Label htmlFor="field-bathrooms">{ta("property.bathrooms")}{opt}</Label>
-            <Input id="field-bathrooms" inputMode="numeric" value={v("bathrooms")} disabled={busy}
+            <Input id="field-bathrooms" type="number" min={0} step={1} value={v("bathrooms")} disabled={busy}
               onChange={(e) => set("bathrooms", e.target.value)} placeholder={ta("examples.bathrooms")}
               error={invalid("bathrooms")} />
             <FieldError>{errText(errors.bathrooms)}</FieldError>
           </div>
           <div>
             <Label htmlFor="field-areaSqm">{ta("property.areaSqm")}{opt}</Label>
-            <Input id="field-areaSqm" inputMode="decimal" value={v("areaSqm")} disabled={busy}
+            <Input id="field-areaSqm" type="number" min={0} step="any" value={v("areaSqm")} disabled={busy}
               onChange={(e) => set("areaSqm", e.target.value)} placeholder={ta("examples.areaSqm")}
               error={invalid("areaSqm")} />
             <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{tf("tipArea")}</p>
@@ -700,7 +700,7 @@ export function ListingForm({
           <div>
             <Label htmlFor="field-price">{ta("listing.price")}{req}</Label>
             <div className="relative">
-              <Input id="field-price" inputMode="decimal" value={v("price")} disabled={busy}
+              <Input id="field-price" type="number" min={0} step="any" value={v("price")} disabled={busy}
                 onChange={(e) => set("price", e.target.value)} placeholder={ta("examples.price")}
                 className="pe-14" error={invalid("price")} />
               <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs font-medium text-stone-500 dark:text-stone-400">

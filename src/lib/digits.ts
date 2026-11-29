@@ -22,11 +22,28 @@ export function toLatinDigits(raw: string): string {
 
 /**
  * What a plain number box keeps while someone types: digits (any script,
- * converted), one kind of decimal point and a minus sign. Thousands commas,
+ * converted), one decimal point and a leading minus sign. Thousands commas,
  * spaces and letters are dropped, the way a browser's number box ignores them.
+ * A box that takes no negatives (min 0) or only whole numbers (step 1) drops
+ * the minus or the point as well, so "-2" or "2020.5" can't be typed at all.
  */
-export function cleanNumberTyping(raw: string): string {
-  return toLatinDigits(raw).replace(/[^0-9.\-]/g, "");
+export function cleanNumberTyping(
+  raw: string,
+  allow: { negative?: boolean; fraction?: boolean } = {}
+): string {
+  const negative = allow.negative ?? true;
+  const fraction = allow.fraction ?? true;
+  const kept = toLatinDigits(raw).replace(/[^0-9.\-]/g, "");
+  // A minus only at the very start, and only where a box takes negatives.
+  const sign = negative && kept.startsWith("-") ? "-" : "";
+  let body = kept.replace(/-/g, "");
+  if (!fraction) body = body.replace(/\./g, "");
+  else {
+    // One decimal point at most: the first one stays.
+    const point = body.indexOf(".");
+    if (point !== -1) body = body.slice(0, point + 1) + body.slice(point + 1).replace(/\./g, "");
+  }
+  return sign + body;
 }
 
 /**

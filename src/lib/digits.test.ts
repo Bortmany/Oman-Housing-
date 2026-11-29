@@ -29,6 +29,21 @@ expectEqual("typing.letters dropped", cleanNumberTyping("12abc"), "12");
 expectEqual("typing.negative kept", cleanNumberTyping("-23.5"), "-23.5");
 expectEqual("typing.empty", cleanNumberTyping(""), "");
 
+// Boxes that take no negatives (min 0) or only whole numbers (step 1) — the
+// listing form's bedrooms, bathrooms and year built — refuse the minus and the
+// point as they are typed; price and area keep their decimals.
+const whole = { negative: false, fraction: false };
+const amount = { negative: false, fraction: true };
+expectEqual("typing.letters inside", cleanNumberTyping("12abc3", whole), "123");
+expectEqual("typing.no minus in a min-0 box", cleanNumberTyping("-2", whole), "2");
+expectEqual("typing.year has no point", cleanNumberTyping("2020.5", whole), "20205");
+expectEqual("typing.arabic year", cleanNumberTyping("٢٠٢٠", whole), "2020");
+expectEqual("typing.price keeps baisa", cleanNumberTyping("١٢٠٠٠٠٫٥٠٠", amount), "120000.500");
+expectEqual("typing.price no minus", cleanNumberTyping("-5000", amount), "5000");
+expectEqual("typing.one point only", cleanNumberTyping("1.2.3", amount), "1.23");
+expectEqual("typing.minus only at the start", cleanNumberTyping("5-3"), "53");
+expectEqual("typing.calculator minus still allowed", cleanNumberTyping("-3.5"), "-3.5");
+
 // Mid-typing text that still means the calculator's number stays on screen.
 expectEqual("draft.trailing point", sameTypedNumber("5.", 5), true);
 expectEqual("draft.empty is zero", sameTypedNumber("", 0), true);
