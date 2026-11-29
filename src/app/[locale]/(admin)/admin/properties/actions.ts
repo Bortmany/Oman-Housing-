@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "@/i18n/navigation";
 import { MARKET_DATA_CACHE_TAG } from "@/lib/db/market-stats";
 import { requireAdmin } from "@/lib/require-admin";
+import { numberFromText } from "@/lib/digits";
 import { savePropertyImage, deleteStoredFile } from "@/lib/storage";
 import { submittedValues, type SubmittedValues } from "@/lib/formValues";
 
@@ -18,11 +19,11 @@ const OWNERSHIP = ["OMANI_ONLY", "GCC_ELIGIBLE", "FOREIGN_ITC", "UNKNOWN"] as co
 const PROVENANCE = ["VERIFIED", "OFFICIAL_STAT", "USER_SUBMITTED", "AI_ESTIMATED"] as const;
 
 const optionalNumber = z.preprocess(
-  (v) => (v === "" || v == null ? null : Number(v)),
+  (v) => (v === "" || v == null ? null : numberFromText(v)),
   z.number().finite().nullable(),
 );
 const optionalInt = z.preprocess(
-  (v) => (v === "" || v == null ? null : Math.round(Number(v))),
+  (v) => (v === "" || v == null ? null : Math.round(numberFromText(v))),
   z.number().int().min(0).nullable(),
 );
 
@@ -44,7 +45,7 @@ const propertySchema = z.object({
   lat: optionalNumber,
   lng: optionalNumber,
   provenance: z.enum(PROVENANCE),
-  confidence: z.preprocess((v) => Number(v), z.number().min(0).max(1)),
+  confidence: z.preprocess((v) => numberFromText(v), z.number().min(0).max(1)),
   sourceNote: z.string().trim().max(500).optional(),
 });
 

@@ -1,8 +1,10 @@
 import { Skeleton, SkeletonTableRows } from "@/components/ui/Skeleton";
 
-// Shown instantly while any admin page fetches its data.
+// The generic admin skeleton, shown by each admin loading.tsx. It lives here
+// (not as one loading.tsx for the whole group) so the edit pages can check
+// "does this exist?" above it and answer a real 404 (see notFoundStatus.test.ts).
 // A generic shape: heading, action button, filter row, then a table.
-export default function AdminLoading() {
+export function AdminSkeleton() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">

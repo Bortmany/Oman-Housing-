@@ -9,16 +9,17 @@ import { MARKET_DATA_CACHE_TAG } from "@/lib/db/market-stats";
 import { redirect } from "@/i18n/navigation";
 import { PROVENANCE_VALUES } from "@/lib/provenance";
 import { requireAdmin } from "@/lib/require-admin";
+import { numberFromText } from "@/lib/digits";
 import { submittedValues, type SubmittedValues } from "@/lib/formValues";
 
 const listingSchema = z.object({
   id: z.string().optional(),
   propertyId: z.string().min(1),
   listingType: z.enum(["SALE", "RENT"]),
-  price: z.preprocess((v) => Number(v), z.number().finite().positive()),
+  price: z.preprocess((v) => numberFromText(v), z.number().finite().positive()),
   rentPeriod: z.enum(["MONTHLY", "ANNUAL"]).nullable(),
   provenance: z.enum(PROVENANCE_VALUES),
-  confidence: z.preprocess((v) => Number(v), z.number().min(0).max(1)),
+  confidence: z.preprocess((v) => numberFromText(v), z.number().min(0).max(1)),
 });
 
 export type ListingFormState = {

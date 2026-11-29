@@ -7,7 +7,7 @@ import { routing } from "@/i18n/routing";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
-import { THEME_INIT_SCRIPT } from "@/components/theme/theme";
+import { ThemeInitScript } from "@/components/theme/ThemeInitScript";
 import { StatsScript } from "@/components/analytics/StatsScript";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { defaultShareImage, ogLocale } from "@/lib/seoCore";
@@ -84,10 +84,9 @@ export default async function LocaleLayout({
       suppressHydrationWarning
     >
       <head>
-        {/* Applies the saved light/dark choice before the first paint, so a
-            dark-mode visitor never sees a white flash, and adds the `js`
-            class that scroll-reveal content waits for. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Applies the saved light/dark choice before the first paint (see
+            ThemeInitScript for why it is a component, not a plain script). */}
+        <ThemeInitScript />
       </head>
       <body className="flex min-h-screen flex-col">
         <NextIntlClientProvider>

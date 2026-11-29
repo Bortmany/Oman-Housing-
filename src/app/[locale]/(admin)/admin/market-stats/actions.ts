@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/market-stats";
 import { PROVENANCE_VALUES } from "@/lib/provenance";
 import { requireAdmin } from "@/lib/require-admin";
+import { numberFromText } from "@/lib/digits";
 import { submittedValues, type SubmittedValues } from "@/lib/formValues";
 
 const PROPERTY_TYPES = [
@@ -21,7 +22,7 @@ const PROPERTY_TYPES = [
 
 // "" → null, otherwise a finite number
 const optionalNumber = z.preprocess(
-  (v) => (v === "" || v == null ? null : Number(v)),
+  (v) => (v === "" || v == null ? null : numberFromText(v)),
   z.number().finite().min(0).nullable(),
 );
 
@@ -38,7 +39,7 @@ const statSchema = z.object({
   sampleSize: optionalNumber,
   // PROVENANCE_VALUES has no LISTING_DERIVED: only the daily job may write it.
   provenance: z.enum(PROVENANCE_VALUES),
-  confidence: z.preprocess((v) => Number(v), z.number().min(0).max(1)),
+  confidence: z.preprocess((v) => numberFromText(v), z.number().min(0).max(1)),
   sourceNote: z.string().trim().max(500).optional(),
   sourceUrl: z.union([z.literal(""), z.string().trim().url().max(500)]).optional(),
 });

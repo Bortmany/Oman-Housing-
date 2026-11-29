@@ -87,6 +87,19 @@ if (!bad.ok) {
   expectEqual("empty title says required", bad.errors.titleEn?.key, "required");
   expectEqual("year 1500 says yearRange", bad.errors.yearBuilt?.key, "yearRange");
   expectEqual("text in a number box says number", bad.errors.bedrooms?.key, "number");
+
+// Whole-number boxes refuse a decimal point or comma (typed or pasted), in
+// any digit script — "2.5" is never read as 25, nor "2,000" as 2000.
+for (const [field, value] of [
+  ["bathrooms", "2.5"], ["bedrooms", "٢٫٥"], ["bedrooms", "3,0"], ["yearBuilt", "2,000"],
+  ["yearBuilt", "2020.5"], ["yearBuilt", "٢٠٢٠٫٥"], ["bathrooms", "2.0"],
+] as const) {
+  const r = validateListingValues({ ...good, [field]: value });
+  expectEqual(`${field} "${value}" refused`, r.ok, false);
+  if (!r.ok) expectEqual(`${field} "${value}" says wholeNumber`, r.errors[field]?.key, "wholeNumber");
+}
+const wholeOk = validateListingValues({ ...good, bathrooms: "٢", yearBuilt: "٢٠٢٠" });
+expectEqual("arabic whole numbers still accepted", wholeOk.ok, true);
   expectEqual("unknown type says invalidChoice", bad.errors.type?.key, "invalidChoice");
 }
 const negOnly = validateListingValues({ ...good, price: "-1" });
@@ -179,6 +192,23 @@ expectEqual("private-owner home can't be marked verified", canMarkVerified([{ ag
 expectEqual("agency home can", canMarkVerified([{ agencyId: "ag" }]), true);
 expectEqual("admin record with no listings can", canMarkVerified([]), true);
 expectEqual("mixed with an owner listing can't", canMarkVerified([{ agencyId: "ag" }, { agencyId: null }]), false);
+
+// Price and area: one decimal separator; "100,000" stays thousands; anything
+// unclear is refused with "amountUnclear" — never joined (1205, 1.23, 15).
+for (const [field, value, expected] of [
+  ["areaSqm", "120,5", 120.5], ["areaSqm", "120.5", 120.5], ["areaSqm", "١٢٠٫٥", 120.5],
+  ["price", "100,000", 100000], ["price", "١٠٠٬٠٠٠", 100000], ["price", "120,5", 120.5],
+] as const) {
+  const r = validateListingValues({ ...good, [field]: value });
+  expectEqual(`${field} "${value}" read as ${expected}`, r.ok && r.data[field], expected);
+}
+for (const [field, value] of [
+  ["price", "1.2.3"], ["price", "1e5"], ["areaSqm", "1.2.3"], ["areaSqm", "1e5"], ["price", "1,2,3"],
+] as const) {
+  const r = validateListingValues({ ...good, [field]: value });
+  expectEqual(`${field} "${value}" refused`, r.ok, false);
+  if (!r.ok) expectEqual(`${field} "${value}" says amountUnclear`, r.errors[field]?.key, "amountUnclear");
+}
 
 if (failures > 0) {
   console.error(`\n${failures} listing-rule test(s) failed`);

@@ -8,6 +8,7 @@ import { ROUTINE_KINDS } from "@/lib/payments/core";
 import { isThawaniEnabled } from "@/lib/payments/thawani";
 import { parseThawaniEnv } from "@/lib/payments/thawaniCore";
 import { Card } from "@/components/ui/Card";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { Link } from "@/i18n/navigation";
 import { featureByHandAction, recheckPaymentAction, stopFeaturingAction } from "./actions";
 import { PendingButton } from "./PendingButton";
@@ -103,11 +104,11 @@ export default async function AdminPaymentsPage({
           </label>
           <label className="block text-sm font-medium text-stone-800 dark:text-stone-200">
             {t("amountReceived")}
-            <input name="amount" required inputMode="decimal" dir="ltr" placeholder="3.000" defaultValue="3.000" className={inputClass} />
+            <NumericInput name="amount" required inputMode="decimal" dir="ltr" placeholder="3.000" defaultValue="3.000" className={inputClass} />
           </label>
           <label className="block text-sm font-medium text-stone-800 dark:text-stone-200">
             {t("days")}
-            <input name="days" required inputMode="numeric" dir="ltr" placeholder="30" defaultValue="30" className={inputClass} />
+            <NumericInput name="days" required inputMode="numeric" dir="ltr" placeholder="30" defaultValue="30" className={inputClass} />
           </label>
           <label className="block text-sm font-medium text-stone-800 dark:text-stone-200 sm:col-span-2">
             {t("invoiceNote")}

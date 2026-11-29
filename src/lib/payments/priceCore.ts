@@ -3,6 +3,7 @@
 // Tested in payments.test.ts.
 
 import { baisaToAmount, toBaisa } from "./baisa";
+import { toLatinDigits } from "../digits";
 
 export const PRICE_KEYS = {
   featuredOwner: "price.featured.owner",
@@ -33,12 +34,12 @@ export const MAX_DAYS = 365;
 /** An amount above zero, at most 3 decimals, at most 10000.000. Returns "x.xxx" or null. */
 export function parsePriceAmount(raw: string | null | undefined): string | null {
   if (raw == null) return null;
-  // Arabic-Indic digits and the Arabic decimal comma are accepted as typed.
+  // Arabic-Indic and Persian digits and the Arabic decimal comma are accepted as typed.
   const text = raw
     .trim()
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[٫٬,]/g, ".");
-  const baisa = toBaisa(text);
+  const latin = toLatinDigits(text);
+  const baisa = toBaisa(latin);
   if (baisa == null || baisa <= 0 || baisa > MAX_PRICE_BAISA) return null;
   return baisaToAmount(baisa);
 }
@@ -46,7 +47,7 @@ export function parsePriceAmount(raw: string | null | undefined): string | null 
 /** A whole number of days, 1-365, or null. */
 export function parseDays(raw: string | null | undefined): number | null {
   if (raw == null) return null;
-  const text = raw.trim();
+  const text = toLatinDigits(raw.trim());
   if (!/^\d{1,3}$/.test(text)) return null;
   const n = Number(text);
   return n >= MIN_DAYS && n <= MAX_DAYS ? n : null;

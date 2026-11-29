@@ -136,7 +136,9 @@ export default async function PropertiesPage({
           neighborhoods={neighborhoods}
           values={{
             hood: sp.hood, type: sp.type, listingType: sp.listingType,
-            minPrice: sp.minPrice, maxPrice: sp.maxPrice,
+            // The price boxes show the number the search used (١٠٠٠٠٠ in the
+            // address shows as 100000), never the raw text.
+            minPrice: applied.minPrice, maxPrice: applied.maxPrice,
             beds: sp.beds, ownership: sp.ownership,
             // Cleaned values only: a broken box is never carried along.
             ...boundsToQuery(area),

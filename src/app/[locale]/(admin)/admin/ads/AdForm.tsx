@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { Link } from "@/i18n/navigation";
 import { AD_SLOTS, AD_SLOT_INFO, isAdSlot } from "@/lib/ads/rules";
 import type { AdFormState } from "./actions";
@@ -145,7 +146,7 @@ export function AdForm({
 
       <label className={labelClass}>
         {t("form.agreedPrice")}
-        <input name="agreedPrice" inputMode="decimal" dir="ltr" maxLength={12} defaultValue={v.agreedPrice} placeholder="60.000" aria-invalid={bad("price")} className={`${inputClass} sm:max-w-xs`} />
+        <NumericInput name="agreedPrice" inputMode="decimal" dir="ltr" maxLength={12} defaultValue={v.agreedPrice} placeholder="60.000" aria-invalid={bad("price")} className={`${inputClass} sm:max-w-xs`} />
         <span className={`block ${helpClass}`}>{t("form.agreedPriceHelp")}</span>
       </label>
 

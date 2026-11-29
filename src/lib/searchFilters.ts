@@ -11,6 +11,7 @@ import type {
   PropertyType,
 } from "@prisma/client";
 import type { SearchFilters } from "./db/listings";
+import { numberFromText } from "./digits";
 
 /** Newest-first cap on public search results (the page's "newest 60" note). */
 export const DEFAULT_SEARCH_LIMIT = 60;
@@ -35,9 +36,9 @@ function read(params: RawParams, key: string): string | undefined {
   return params[key];
 }
 
-/** A non-negative finite number from a URL value, else undefined. */
+/** A non-negative finite number from a URL value (Arabic/Persian digits too), else undefined. */
 function nonNegative(v: string | undefined): number | undefined {
-  const n = Number(v);
+  const n = numberFromText(v);
   return v && Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 

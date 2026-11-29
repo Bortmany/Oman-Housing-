@@ -4,6 +4,7 @@ import { formatDateTime } from "@/lib/i18nData";
 import { getAllPriceRows } from "@/lib/payments/prices";
 import { PRICE_DEFAULTS, PRICE_KEYS, amountOrDefault, daysOrDefault, type PriceKey } from "@/lib/payments/priceCore";
 import { Card } from "@/components/ui/Card";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { Link } from "@/i18n/navigation";
 import { PendingButton } from "../../payments/PendingButton";
 import { savePriceAction } from "./actions";
@@ -50,7 +51,7 @@ export default async function AdminPricesPage({
             <input type="hidden" name="key" value={key} />
             <label className="block text-sm font-medium text-stone-800 dark:text-stone-200">
               {t(label)}
-              <input name="value" required inputMode="decimal" dir="ltr" defaultValue={current} aria-invalid={failed ? true : undefined} className={inputClass} />
+              <NumericInput name="value" required inputMode="decimal" dir="ltr" defaultValue={current} aria-invalid={failed ? true : undefined} className={inputClass} />
             </label>
             <p className="text-xs text-stone-500 dark:text-stone-400">
               {t("builtIn", { value: PRICE_DEFAULTS[key] })} ·{" "}

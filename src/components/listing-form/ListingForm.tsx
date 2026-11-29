@@ -15,13 +15,13 @@ import {
   OWNERSHIP,
   PHOTO_MAX_MB,
   PROPERTY_TYPES,
-  toLatinNumber,
   validateListingValues,
   type FieldError as FieldErr,
   type FieldErrors,
   type ListingField,
   type ListingValues,
 } from "@/lib/listings/rules";
+import { amountLooksUnclear, hasFractionMark, readAmount } from "@/lib/digits";
 import { PhotoBox, type PhotoItem } from "./PhotoBox";
 import type {
   ActionError,
@@ -117,6 +117,46 @@ export function ListingForm({
     photosRef.current = photos;
   }, [photos]);
   const busy = stage !== null;
+
+  // ----- the phone's floating Submit bar -----
+  // On a phone the primary button floats at the bottom of the screen while the
+  // form is in view, so it is always under the thumb on a long form. It is one
+  // compact row (just the primary button) and it steps aside as soon as the
+  // form's own end — with "Save as draft" and the review note — scrolls into
+  // view, so nothing at the end of the form is ever hidden behind it. While it
+  // floats, the page keeps a matching gap at the bottom when it scrolls a box
+  // into view (scroll-padding), so a focused box never lands under the bar.
+  const formRef = useRef<HTMLFormElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [formInView, setFormInView] = useState(false);
+  const [endInView, setEndInView] = useState(false);
+  const floating = formInView && !endInView;
+  useEffect(() => {
+    const form = formRef.current;
+    const end = endRef.current;
+    if (!form || !end || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.target === form) setFormInView(e.isIntersecting);
+        if (e.target === end) setEndInView(e.isIntersecting);
+      }
+    });
+    io.observe(form);
+    io.observe(end);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!floating || !bar) return;
+    const root = document.documentElement;
+    const before = root.style.scrollPaddingBottom;
+    const fit = () => { root.style.scrollPaddingBottom = bar.offsetHeight > 0 ? `${bar.offsetHeight + 8}px` : before; };
+    fit();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    ro?.observe(bar);
+    return () => { ro?.disconnect(); root.style.scrollPaddingBottom = before; };
+  }, [floating]);
 
   // ----- the browser's own draft (this device only, never the server) -----
   const storageKey = DRAFT_PREFIX + draftKey;
@@ -444,8 +484,18 @@ export function ListingForm({
   };
 
   // ----- pieces -----
-  const invalid = (name: ListingField) => Boolean(errors[name]);
-  const priceNumber = Number(toLatinNumber(v("price")));
+  // Whole-number boxes say "Whole numbers only" the moment a point or comma
+  // is typed (the box keeps it rather than joining the digits either side).
+  const liveErr = (name: ListingField): FieldErr | undefined =>
+    errors[name] ??
+    ((name === "bedrooms" || name === "bathrooms" || name === "yearBuilt") && hasFractionMark(v(name))
+      ? { key: "wholeNumber" }
+      : (name === "price" || name === "areaSqm") && amountLooksUnclear(v(name))
+      ? { key: "amountUnclear" }
+      : undefined);
+  const invalid = (name: ListingField) => Boolean(liveErr(name));
+  const priceRead = readAmount(v("price"));
+  const priceNumber = typeof priceRead === "number" ? priceRead : NaN;
   const showPrice = Number.isFinite(priceNumber) && priceNumber > 0;
   const req = <span className="ms-1 text-xs font-normal text-stone-500 dark:text-stone-400">{tf("required")}</span>;
   const opt = <span className="ms-1 text-xs font-normal text-stone-500 dark:text-stone-400">{tf("optional")}</span>;
@@ -476,12 +526,14 @@ export function ListingForm({
     : stage === "sending" ? tf("sending")
     : null;
   const primaryIntent: "submit" | "save" = mode === "create" || isDraft ? "submit" : "save";
+  const primaryLabel = submitLabel ?? (primaryIntent === "submit" ? tf("submit") : tf("saveChanges"));
 
   return (
     <form
       noValidate
       onSubmit={(e) => { e.preventDefault(); void run(primaryIntent); }}
       id="listing-form"
+      ref={formRef}
       className="space-y-6"
     >
       {foundDraft && (
@@ -572,10 +624,10 @@ export function ListingForm({
           </div>
           <div>
             <Label htmlFor="field-yearBuilt">{ta("property.yearBuilt")}{opt}</Label>
-            <Input id="field-yearBuilt" inputMode="numeric" value={v("yearBuilt")} disabled={busy}
+            <Input id="field-yearBuilt" type="number" min={0} step={1} value={v("yearBuilt")} disabled={busy}
               onChange={(e) => set("yearBuilt", e.target.value)} placeholder={ta("examples.yearBuilt")}
               error={invalid("yearBuilt")} />
-            <FieldError>{errText(errors.yearBuilt)}</FieldError>
+            <FieldError>{errText(liveErr("yearBuilt"))}</FieldError>
           </div>
         </div>
 
@@ -620,25 +672,25 @@ export function ListingForm({
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <Label htmlFor="field-bedrooms">{ta("property.bedrooms")}{opt}</Label>
-            <Input id="field-bedrooms" inputMode="numeric" value={v("bedrooms")} disabled={busy}
+            <Input id="field-bedrooms" type="number" min={0} step={1} value={v("bedrooms")} disabled={busy}
               onChange={(e) => set("bedrooms", e.target.value)} placeholder={ta("examples.bedrooms")}
               error={invalid("bedrooms")} />
-            <FieldError>{errText(errors.bedrooms)}</FieldError>
+            <FieldError>{errText(liveErr("bedrooms"))}</FieldError>
           </div>
           <div>
             <Label htmlFor="field-bathrooms">{ta("property.bathrooms")}{opt}</Label>
-            <Input id="field-bathrooms" inputMode="numeric" value={v("bathrooms")} disabled={busy}
+            <Input id="field-bathrooms" type="number" min={0} step={1} value={v("bathrooms")} disabled={busy}
               onChange={(e) => set("bathrooms", e.target.value)} placeholder={ta("examples.bathrooms")}
               error={invalid("bathrooms")} />
-            <FieldError>{errText(errors.bathrooms)}</FieldError>
+            <FieldError>{errText(liveErr("bathrooms"))}</FieldError>
           </div>
           <div>
             <Label htmlFor="field-areaSqm">{ta("property.areaSqm")}{opt}</Label>
-            <Input id="field-areaSqm" inputMode="decimal" value={v("areaSqm")} disabled={busy}
+            <Input id="field-areaSqm" type="number" amount min={0} step="any" value={v("areaSqm")} disabled={busy}
               onChange={(e) => set("areaSqm", e.target.value)} placeholder={ta("examples.areaSqm")}
               error={invalid("areaSqm")} />
             <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{tf("tipArea")}</p>
-            <FieldError>{errText(errors.areaSqm)}</FieldError>
+            <FieldError>{errText(liveErr("areaSqm"))}</FieldError>
           </div>
         </div>
       </Card>
@@ -658,7 +710,7 @@ export function ListingForm({
           <div>
             <Label htmlFor="field-price">{ta("listing.price")}{req}</Label>
             <div className="relative">
-              <Input id="field-price" inputMode="decimal" value={v("price")} disabled={busy}
+              <Input id="field-price" type="number" amount min={0} step="any" value={v("price")} disabled={busy}
                 onChange={(e) => set("price", e.target.value)} placeholder={ta("examples.price")}
                 className="pe-14" error={invalid("price")} />
               <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs font-medium text-stone-500 dark:text-stone-400">
@@ -670,7 +722,7 @@ export function ListingForm({
                 {tf("priceSeen", { price: formatOMRWhole(priceNumber, locale) })}
               </p>
             )}
-            <FieldError>{errText(errors.price)}</FieldError>
+            <FieldError>{errText(liveErr("price"))}</FieldError>
           </div>
           {v("listingType") === "RENT" && (
             <div>
@@ -709,12 +761,12 @@ export function ListingForm({
         </Card>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t border-stone-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-0 dark:border-stone-800 dark:bg-stone-950/95 sm:dark:bg-transparent">
+      <div ref={endRef} className="space-y-2">
         {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900 ring-1 ring-rose-600/30 dark:bg-rose-950 dark:text-rose-100">{formError}</p>}
         {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-100">{notice}</p>}
         <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
           <Button type="submit" disabled={busy} className="w-full sm:w-auto" aria-busy={busy}>
-            {submitLabel ?? (primaryIntent === "submit" ? tf("submit") : tf("saveChanges"))}
+            {primaryLabel}
           </Button>
           {primaryIntent === "submit" && (
             <Button type="button" variant="secondary" disabled={busy} className="w-full sm:w-auto" onClick={() => void run("draft")}>
@@ -725,6 +777,20 @@ export function ListingForm({
         <p className="text-xs text-stone-500 dark:text-stone-400">
           {isLive ? tf("editNotice") : tf("submitNotice")}
         </p>
+      </div>
+
+      {/* Phone only: the floating copy of the primary button (see above). It
+          is a fixed layer, shown only while the form's own end is off screen,
+          so the two buttons are never on screen together. */}
+      <div
+        ref={barRef}
+        hidden={!floating}
+        className="fixed inset-x-0 bottom-0 z-20 space-y-2 border-t border-stone-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:hidden dark:border-stone-800 dark:bg-stone-950/95"
+      >
+        {formError && <p aria-hidden="true" className="line-clamp-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900 ring-1 ring-rose-600/30 dark:bg-rose-950 dark:text-rose-100">{formError}</p>}
+        <Button type="submit" disabled={busy} className="w-full" aria-busy={busy}>
+          {primaryLabel}
+        </Button>
       </div>
     </form>
   );
