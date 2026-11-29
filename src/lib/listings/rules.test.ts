@@ -87,6 +87,19 @@ if (!bad.ok) {
   expectEqual("empty title says required", bad.errors.titleEn?.key, "required");
   expectEqual("year 1500 says yearRange", bad.errors.yearBuilt?.key, "yearRange");
   expectEqual("text in a number box says number", bad.errors.bedrooms?.key, "number");
+
+// Whole-number boxes refuse a decimal point or comma (typed or pasted), in
+// any digit script — "2.5" is never read as 25, nor "2,000" as 2000.
+for (const [field, value] of [
+  ["bathrooms", "2.5"], ["bedrooms", "٢٫٥"], ["bedrooms", "3,0"], ["yearBuilt", "2,000"],
+  ["yearBuilt", "2020.5"], ["yearBuilt", "٢٠٢٠٫٥"], ["bathrooms", "2.0"],
+] as const) {
+  const r = validateListingValues({ ...good, [field]: value });
+  expectEqual(`${field} "${value}" refused`, r.ok, false);
+  if (!r.ok) expectEqual(`${field} "${value}" says wholeNumber`, r.errors[field]?.key, "wholeNumber");
+}
+const wholeOk = validateListingValues({ ...good, bathrooms: "٢", yearBuilt: "٢٠٢٠" });
+expectEqual("arabic whole numbers still accepted", wholeOk.ok, true);
   expectEqual("unknown type says invalidChoice", bad.errors.type?.key, "invalidChoice");
 }
 const negOnly = validateListingValues({ ...good, price: "-1" });

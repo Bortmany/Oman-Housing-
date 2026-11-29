@@ -92,6 +92,7 @@ export type FieldErrorKey =
   | "pricePositive"
   | "number"
   | "yearRange"
+  | "wholeNumber"
   | "tooLong"
   | "invalidChoice";
 
@@ -169,7 +170,15 @@ export function validateListingValues(
   const descriptionAr = text("descriptionAr");
   if (descriptionAr.length > MAX_DESCRIPTION) errors.descriptionAr = { key: "tooLong", max: MAX_DESCRIPTION };
 
+  // Bedrooms, bathrooms and year are whole numbers: a decimal point or a
+  // comma ("2.5", "٢٫٥", "2,000") is refused, never read as 25 or 2000.
+  const fractionTyped = (k: "bedrooms" | "bathrooms" | "yearBuilt") =>
+    /[.,٫٬]/.test((raw[k] ?? "").trim());
   const whole = (k: "bedrooms" | "bathrooms"): number | null => {
+    if (fractionTyped(k)) {
+      errors[k] = { key: "wholeNumber" };
+      return null;
+    }
     const n = parseNumber(raw[k]);
     if (n === "bad" || (n !== null && (!Number.isInteger(n) || n < 0 || n > 50))) {
       errors[k] = { key: "number" };
@@ -187,7 +196,8 @@ export function validateListingValues(
 
   let yearBuilt: number | null = null;
   const year = parseNumber(raw.yearBuilt);
-  if (year === "bad" || (year !== null && !Number.isInteger(year))) errors.yearBuilt = { key: "number" };
+  if (fractionTyped("yearBuilt")) errors.yearBuilt = { key: "wholeNumber" };
+  else if (year === "bad" || (year !== null && !Number.isInteger(year))) errors.yearBuilt = { key: "number" };
   else if (year !== null && (year < 1900 || year > 2100)) errors.yearBuilt = { key: "yearRange" };
   else yearBuilt = year;
 

@@ -1,5 +1,5 @@
 // Tests for Arabic/Persian digits in number boxes. Run with: npm test
-import { cleanNumberTyping, numberFromText, sameTypedNumber, toLatinDigits } from "./digits";
+import { cleanNumberTyping, hasFractionMark, numberFromText, sameTypedNumber, toLatinDigits } from "./digits";
 import { parseSearchFilters } from "./searchFilters";
 import { parseDays, parsePriceAmount } from "./payments/priceCore";
 
@@ -30,14 +30,22 @@ expectEqual("typing.negative kept", cleanNumberTyping("-23.5"), "-23.5");
 expectEqual("typing.empty", cleanNumberTyping(""), "");
 
 // Boxes that take no negatives (min 0) or only whole numbers (step 1) — the
-// listing form's bedrooms, bathrooms and year built — refuse the minus and the
-// point as they are typed; price and area keep their decimals.
+// listing form's bedrooms, bathrooms and year built. Letters and the minus go;
+// a typed point or comma STAYS, so the form can say "Whole numbers only" —
+// the digits either side are never joined (2.5 must never become 25).
 const whole = { negative: false, fraction: false };
 const amount = { negative: false, fraction: true };
 expectEqual("typing.letters inside", cleanNumberTyping("12abc3", whole), "123");
 expectEqual("typing.no minus in a min-0 box", cleanNumberTyping("-2", whole), "2");
-expectEqual("typing.year has no point", cleanNumberTyping("2020.5", whole), "20205");
+expectEqual("typing.bathrooms 2.5 kept, not 25", cleanNumberTyping("2.5", whole), "2.5");
+expectEqual("typing.year 2020.5 kept, not 20205", cleanNumberTyping("2020.5", whole), "2020.5");
+expectEqual("typing.arabic decimal kept as a point", cleanNumberTyping("٢٫٥", whole), "2.5");
+expectEqual("typing.comma kept in a year", cleanNumberTyping("2,000", whole), "2,000");
 expectEqual("typing.arabic year", cleanNumberTyping("٢٠٢٠", whole), "2020");
+expectEqual("fraction mark.point", hasFractionMark("2.5"), true);
+expectEqual("fraction mark.arabic", hasFractionMark("٢٫٥"), true);
+expectEqual("fraction mark.comma", hasFractionMark("2,000"), true);
+expectEqual("fraction mark.whole", hasFractionMark("2020"), false);
 expectEqual("typing.price keeps baisa", cleanNumberTyping("١٢٠٠٠٠٫٥٠٠", amount), "120000.500");
 expectEqual("typing.price no minus", cleanNumberTyping("-5000", amount), "5000");
 expectEqual("typing.one point only", cleanNumberTyping("1.2.3", amount), "1.23");

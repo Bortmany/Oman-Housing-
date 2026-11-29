@@ -24,8 +24,9 @@ export function toLatinDigits(raw: string): string {
  * What a plain number box keeps while someone types: digits (any script,
  * converted), one decimal point and a leading minus sign. Thousands commas,
  * spaces and letters are dropped, the way a browser's number box ignores them.
- * A box that takes no negatives (min 0) or only whole numbers (step 1) drops
- * the minus or the point as well, so "-2" or "2020.5" can't be typed at all.
+ * A box that takes no negatives (min 0) drops the minus too. A whole-number
+ * box (step 1) keeps a typed point or comma as it is — never joining the
+ * digits either side — so the form can show "Whole numbers only".
  */
 export function cleanNumberTyping(
   raw: string,
@@ -33,17 +34,23 @@ export function cleanNumberTyping(
 ): string {
   const negative = allow.negative ?? true;
   const fraction = allow.fraction ?? true;
+  // A whole-number box keeps a typed decimal point or comma, so "2.5" stays
+  // "2.5" and the form can say "Whole numbers only" — dropping it would
+  // silently turn 2.5 into 25.
+  if (!fraction) return toLatinDigits(raw).replace(/[^0-9.,]/g, "");
   const kept = toLatinDigits(raw).replace(/[^0-9.\-]/g, "");
   // A minus only at the very start, and only where a box takes negatives.
   const sign = negative && kept.startsWith("-") ? "-" : "";
   let body = kept.replace(/-/g, "");
-  if (!fraction) body = body.replace(/\./g, "");
-  else {
-    // One decimal point at most: the first one stays.
-    const point = body.indexOf(".");
-    if (point !== -1) body = body.slice(0, point + 1) + body.slice(point + 1).replace(/\./g, "");
-  }
+  // One decimal point at most: the first one stays.
+  const point = body.indexOf(".");
+  if (point !== -1) body = body.slice(0, point + 1) + body.slice(point + 1).replace(/\./g, "");
   return sign + body;
+}
+
+/** A decimal point or comma (any script) in text meant to be a whole number. */
+export function hasFractionMark(text: string): boolean {
+  return /[.,٫٬]/.test(text);
 }
 
 /**

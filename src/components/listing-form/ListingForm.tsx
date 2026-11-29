@@ -22,6 +22,7 @@ import {
   type ListingField,
   type ListingValues,
 } from "@/lib/listings/rules";
+import { hasFractionMark } from "@/lib/digits";
 import { PhotoBox, type PhotoItem } from "./PhotoBox";
 import type {
   ActionError,
@@ -484,7 +485,14 @@ export function ListingForm({
   };
 
   // ----- pieces -----
-  const invalid = (name: ListingField) => Boolean(errors[name]);
+  // Whole-number boxes say "Whole numbers only" the moment a point or comma
+  // is typed (the box keeps it rather than joining the digits either side).
+  const liveErr = (name: ListingField): FieldErr | undefined =>
+    errors[name] ??
+    ((name === "bedrooms" || name === "bathrooms" || name === "yearBuilt") && hasFractionMark(v(name))
+      ? { key: "wholeNumber" }
+      : undefined);
+  const invalid = (name: ListingField) => Boolean(liveErr(name));
   const priceNumber = Number(toLatinNumber(v("price")));
   const showPrice = Number.isFinite(priceNumber) && priceNumber > 0;
   const req = <span className="ms-1 text-xs font-normal text-stone-500 dark:text-stone-400">{tf("required")}</span>;
@@ -617,7 +625,7 @@ export function ListingForm({
             <Input id="field-yearBuilt" type="number" min={0} step={1} value={v("yearBuilt")} disabled={busy}
               onChange={(e) => set("yearBuilt", e.target.value)} placeholder={ta("examples.yearBuilt")}
               error={invalid("yearBuilt")} />
-            <FieldError>{errText(errors.yearBuilt)}</FieldError>
+            <FieldError>{errText(liveErr("yearBuilt"))}</FieldError>
           </div>
         </div>
 
@@ -665,14 +673,14 @@ export function ListingForm({
             <Input id="field-bedrooms" type="number" min={0} step={1} value={v("bedrooms")} disabled={busy}
               onChange={(e) => set("bedrooms", e.target.value)} placeholder={ta("examples.bedrooms")}
               error={invalid("bedrooms")} />
-            <FieldError>{errText(errors.bedrooms)}</FieldError>
+            <FieldError>{errText(liveErr("bedrooms"))}</FieldError>
           </div>
           <div>
             <Label htmlFor="field-bathrooms">{ta("property.bathrooms")}{opt}</Label>
             <Input id="field-bathrooms" type="number" min={0} step={1} value={v("bathrooms")} disabled={busy}
               onChange={(e) => set("bathrooms", e.target.value)} placeholder={ta("examples.bathrooms")}
               error={invalid("bathrooms")} />
-            <FieldError>{errText(errors.bathrooms)}</FieldError>
+            <FieldError>{errText(liveErr("bathrooms"))}</FieldError>
           </div>
           <div>
             <Label htmlFor="field-areaSqm">{ta("property.areaSqm")}{opt}</Label>
