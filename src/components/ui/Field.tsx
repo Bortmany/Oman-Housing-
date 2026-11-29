@@ -44,8 +44,9 @@ export function FieldError({ children }: { children?: React.ReactNode }) {
 export function Input({
   className = "",
   error,
+  amount,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
+}: InputHTMLAttributes<HTMLInputElement> & { error?: boolean; amount?: boolean }) {
   // Number, phone and code boxes turn Arabic/Persian digits into 0–9 as they
   // are typed (a plain number box would silently drop them).
   const numeric =
@@ -54,9 +55,18 @@ export function Input({
     props.inputMode === "numeric" ||
     props.inputMode === "decimal" ||
     props.inputMode === "tel";
-  const Box = numeric ? NumericInput : "input";
+  if (numeric) {
+    return (
+      <NumericInput
+        className={fieldClass(error, className)}
+        aria-invalid={error || undefined}
+        amount={amount}
+        {...props}
+      />
+    );
+  }
   return (
-    <Box
+    <input
       className={fieldClass(error, className)}
       aria-invalid={error || undefined}
       {...props}

@@ -13,6 +13,7 @@
 // The database half is core.ts; the screens call it through thin server actions.
 
 import type { ListingStatus, Prisma } from "@prisma/client";
+import { readAmount } from "@/lib/digits";
 
 // ---------- Limits ----------
 
@@ -93,6 +94,7 @@ export type FieldErrorKey =
   | "number"
   | "yearRange"
   | "wholeNumber"
+  | "amountUnclear"
   | "tooLong"
   | "invalidChoice";
 
@@ -190,8 +192,12 @@ export function validateListingValues(
   const bathrooms = whole("bathrooms");
 
   let areaSqm: number | null = null;
-  const area = parseNumber(raw.areaSqm);
-  if (area === "bad" || (area !== null && (area <= 0 || area > 10_000_000))) errors.areaSqm = { key: "number" };
+  // Price and area read one decimal separator ("120.5", "١٢٠٫٥", "120,5")
+  // and thousands commas ("100,000"); "1.2.3" or "1e5" is refused with
+  // "amountUnclear" — never joined into 1.23 or 15.
+  const area = readAmount(raw.areaSqm);
+  if (area === "unclear") errors.areaSqm = { key: "amountUnclear" };
+  else if (area !== null && (area <= 0 || area > 10_000_000)) errors.areaSqm = { key: "number" };
   else areaSqm = area;
 
   let yearBuilt: number | null = null;
@@ -206,9 +212,9 @@ export function validateListingValues(
   else if (listingType !== "SALE" && listingType !== "RENT") errors.listingType = { key: "invalidChoice" };
 
   let price = 0;
-  const p = parseNumber(raw.price);
+  const p = readAmount(raw.price);
   if (p === null) errors.price = { key: "required" };
-  else if (p === "bad") errors.price = { key: "number" };
+  else if (p === "unclear") errors.price = { key: "amountUnclear" };
   else if (p <= 0 || p > MAX_PRICE) errors.price = { key: "pricePositive" };
   else price = Math.round(p * 1000) / 1000;
 

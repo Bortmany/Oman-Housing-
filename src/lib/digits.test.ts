@@ -1,5 +1,5 @@
 // Tests for Arabic/Persian digits in number boxes. Run with: npm test
-import { cleanNumberTyping, hasFractionMark, numberFromText, sameTypedNumber, toLatinDigits } from "./digits";
+import { amountLooksUnclear, cleanAmountTyping, cleanNumberTyping, hasFractionMark, readAmount, numberFromText, sameTypedNumber, toLatinDigits } from "./digits";
 import { parseSearchFilters } from "./searchFilters";
 import { parseDays, parsePriceAmount } from "./payments/priceCore";
 
@@ -77,6 +77,32 @@ expectEqual("price.persian", parsePriceAmount("۳٫۵۰۰"), "3.500");
 expectEqual("price.arabic", parsePriceAmount("٣.٥٠٠"), "3.500");
 expectEqual("days.arabic", parseDays("٣٠"), 30);
 expectEqual("days.persian", parseDays("۳۰"), 30);
+
+// Price and area in the listing form: one decimal separator, thousands in
+// threes, anything else "unclear" — digits are never joined silently.
+expectEqual("amount.120,5 is 120.5", readAmount("120,5"), 120.5);
+expectEqual("amount.120.5", readAmount("120.5"), 120.5);
+expectEqual("amount.arabic ١٢٠٫٥", readAmount("١٢٠٫٥"), 120.5);
+expectEqual("amount.100,000 thousands", readAmount("100,000"), 100000);
+expectEqual("amount.arabic thousands ١٠٠٬٠٠٠", readAmount("١٠٠٬٠٠٠"), 100000);
+expectEqual("amount.1,250.5", readAmount("1,250.5"), 1250.5);
+expectEqual("amount.120,50", readAmount("120,50"), 120.5);
+expectEqual("amount.1.2.3 unclear, not 1.23", readAmount("1.2.3"), "unclear");
+expectEqual("amount.1e5 unclear, not 15 or 100000", readAmount("1e5"), "unclear");
+expectEqual("amount.1,2,3 unclear", readAmount("1,2,3"), "unclear");
+expectEqual("amount.12,3456 unclear", readAmount("12,3456"), "unclear");
+expectEqual("amount.1,000,0 unclear", readAmount("1,000,0"), "unclear");
+expectEqual("amount.empty", readAmount(""), null);
+expectEqual("amount.negative read", readAmount("-5"), -5);
+expectEqual("amount typing.120,5 kept", cleanAmountTyping("120,5"), "120,5");
+expectEqual("amount typing.1.2.3 kept", cleanAmountTyping("1.2.3"), "1.2.3");
+expectEqual("amount typing.1e5 kept", cleanAmountTyping("1e5"), "1e5");
+expectEqual("amount typing.arabic ١٢٠٫٥", cleanAmountTyping("١٢٠٫٥"), "120.5");
+expectEqual("amount typing.arabic thousands kept as comma", cleanAmountTyping("٧٥٬٠٠٠"), "75,000");
+expectEqual("amount live.120, not flagged yet", amountLooksUnclear("120,"), false);
+expectEqual("amount live.1.2.3 flagged", amountLooksUnclear("1.2.3"), true);
+expectEqual("amount live.1e5 flagged", amountLooksUnclear("1e5"), true);
+expectEqual("amount live.100,000 fine", amountLooksUnclear("100,000"), false);
 
 if (failures > 0) {
   console.error(`\n${failures} digits test(s) failed`);

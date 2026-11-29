@@ -15,14 +15,13 @@ import {
   OWNERSHIP,
   PHOTO_MAX_MB,
   PROPERTY_TYPES,
-  toLatinNumber,
   validateListingValues,
   type FieldError as FieldErr,
   type FieldErrors,
   type ListingField,
   type ListingValues,
 } from "@/lib/listings/rules";
-import { hasFractionMark } from "@/lib/digits";
+import { amountLooksUnclear, hasFractionMark, readAmount } from "@/lib/digits";
 import { PhotoBox, type PhotoItem } from "./PhotoBox";
 import type {
   ActionError,
@@ -491,9 +490,12 @@ export function ListingForm({
     errors[name] ??
     ((name === "bedrooms" || name === "bathrooms" || name === "yearBuilt") && hasFractionMark(v(name))
       ? { key: "wholeNumber" }
+      : (name === "price" || name === "areaSqm") && amountLooksUnclear(v(name))
+      ? { key: "amountUnclear" }
       : undefined);
   const invalid = (name: ListingField) => Boolean(liveErr(name));
-  const priceNumber = Number(toLatinNumber(v("price")));
+  const priceRead = readAmount(v("price"));
+  const priceNumber = typeof priceRead === "number" ? priceRead : NaN;
   const showPrice = Number.isFinite(priceNumber) && priceNumber > 0;
   const req = <span className="ms-1 text-xs font-normal text-stone-500 dark:text-stone-400">{tf("required")}</span>;
   const opt = <span className="ms-1 text-xs font-normal text-stone-500 dark:text-stone-400">{tf("optional")}</span>;
@@ -684,11 +686,11 @@ export function ListingForm({
           </div>
           <div>
             <Label htmlFor="field-areaSqm">{ta("property.areaSqm")}{opt}</Label>
-            <Input id="field-areaSqm" type="number" min={0} step="any" value={v("areaSqm")} disabled={busy}
+            <Input id="field-areaSqm" type="number" amount min={0} step="any" value={v("areaSqm")} disabled={busy}
               onChange={(e) => set("areaSqm", e.target.value)} placeholder={ta("examples.areaSqm")}
               error={invalid("areaSqm")} />
             <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{tf("tipArea")}</p>
-            <FieldError>{errText(errors.areaSqm)}</FieldError>
+            <FieldError>{errText(liveErr("areaSqm"))}</FieldError>
           </div>
         </div>
       </Card>
@@ -708,7 +710,7 @@ export function ListingForm({
           <div>
             <Label htmlFor="field-price">{ta("listing.price")}{req}</Label>
             <div className="relative">
-              <Input id="field-price" type="number" min={0} step="any" value={v("price")} disabled={busy}
+              <Input id="field-price" type="number" amount min={0} step="any" value={v("price")} disabled={busy}
                 onChange={(e) => set("price", e.target.value)} placeholder={ta("examples.price")}
                 className="pe-14" error={invalid("price")} />
               <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs font-medium text-stone-500 dark:text-stone-400">
@@ -720,7 +722,7 @@ export function ListingForm({
                 {tf("priceSeen", { price: formatOMRWhole(priceNumber, locale) })}
               </p>
             )}
-            <FieldError>{errText(errors.price)}</FieldError>
+            <FieldError>{errText(liveErr("price"))}</FieldError>
           </div>
           {v("listingType") === "RENT" && (
             <div>

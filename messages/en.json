@@ -1502,6 +1502,7 @@
       "pricePositive": "The price must be more than zero.",
       "number": "Enter a number.",
       "wholeNumber": "Whole numbers only.",
+      "amountUnclear": "Type the number with one decimal point, like 120.5 — thousands can be written 100,000 or 100000.",
       "yearRange": "Enter a year between 1900 and 2100.",
       "tooLong": "This is too long (maximum {max} characters).",
       "invalidChoice": "Choose one of the options in the list."

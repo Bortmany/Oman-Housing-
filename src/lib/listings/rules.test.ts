@@ -193,6 +193,23 @@ expectEqual("agency home can", canMarkVerified([{ agencyId: "ag" }]), true);
 expectEqual("admin record with no listings can", canMarkVerified([]), true);
 expectEqual("mixed with an owner listing can't", canMarkVerified([{ agencyId: "ag" }, { agencyId: null }]), false);
 
+// Price and area: one decimal separator; "100,000" stays thousands; anything
+// unclear is refused with "amountUnclear" — never joined (1205, 1.23, 15).
+for (const [field, value, expected] of [
+  ["areaSqm", "120,5", 120.5], ["areaSqm", "120.5", 120.5], ["areaSqm", "١٢٠٫٥", 120.5],
+  ["price", "100,000", 100000], ["price", "١٠٠٬٠٠٠", 100000], ["price", "120,5", 120.5],
+] as const) {
+  const r = validateListingValues({ ...good, [field]: value });
+  expectEqual(`${field} "${value}" read as ${expected}`, r.ok && r.data[field], expected);
+}
+for (const [field, value] of [
+  ["price", "1.2.3"], ["price", "1e5"], ["areaSqm", "1.2.3"], ["areaSqm", "1e5"], ["price", "1,2,3"],
+] as const) {
+  const r = validateListingValues({ ...good, [field]: value });
+  expectEqual(`${field} "${value}" refused`, r.ok, false);
+  if (!r.ok) expectEqual(`${field} "${value}" says amountUnclear`, r.errors[field]?.key, "amountUnclear");
+}
+
 if (failures > 0) {
   console.error(`\n${failures} listing-rule test(s) failed`);
   process.exit(1);
