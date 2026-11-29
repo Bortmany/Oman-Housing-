@@ -147,7 +147,7 @@ expectEqual(
 for (const file of [
   "app/[locale]/(admin)/admin/market-stats/page.tsx",
   "app/[locale]/(admin)/admin/review/page.tsx",
-  "app/[locale]/(admin)/admin/page.tsx",
+  "app/[locale]/(admin)/admin/(home)/page.tsx",
 ]) {
   expectEqual(`${file}: admin sees everything (no public filter)`, /publicStatWhere|statVisibility/.test(read(file)), false);
 }

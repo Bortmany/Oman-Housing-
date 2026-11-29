@@ -8,8 +8,8 @@ import { campaignStatus, clickRatePercent, type AdSlotName } from "@/lib/ads/rul
 import { Card } from "@/components/ui/Card";
 import { ButtonLink } from "@/components/ui/Button";
 import { Link } from "@/i18n/navigation";
-import { PendingButton } from "../payments/PendingButton";
-import { toggleAdAction } from "./actions";
+import { PendingButton } from "../../payments/PendingButton";
+import { toggleAdAction } from "../actions";
 
 export async function generateMetadata() {
   const t = await getTranslations("adminAds");
