@@ -123,8 +123,19 @@ export function FinancialAnalysisCard({
         <Row label={t("estimatedValue")} figure={f.estimatedValue}
           format={formatOMRWhole} locale={locale} insufficientLabel={na}
           note={valueNote} muted={f.estimatedValueBasis === "AREA_AVERAGE"} />
-        <Row label={t("pricePerSqm")} figure={f.pricePerSqm}
-          format={formatOMR} locale={locale} insufficientLabel={na} />
+        {f.askingPricePerSqm && (
+          <Row label={t("askingPricePerSqm")} figure={f.askingPricePerSqm}
+            format={formatOMR} locale={locale} insufficientLabel={na}
+            note={f.askingPrice != null && f.floorAreaSqm != null
+              ? t("askingPricePerSqmNote", {
+                  price: formatOMRWhole(f.askingPrice, locale),
+                  area: `${f.floorAreaSqm} ${tc("sqm")}`,
+                })
+              : null} />
+        )}
+        <Row label={f.pricePerSqmBasis === "AREA_AVERAGE" ? t("areaPricePerSqm") : t("pricePerSqm")}
+          figure={f.pricePerSqm} format={formatOMR} locale={locale} insufficientLabel={na}
+          muted={f.pricePerSqmBasis === "AREA_AVERAGE"} />
         <Row label={t("listedRent")} figure={f.listedRent}
           format={formatOMRWhole} locale={locale} insufficientLabel={na}
           note={listedRentNote} />

@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import { Input, Select, Label, Hint, FieldError } from "@/components/ui/Field";
 import {
   DIAL_CODES,
+  type PhoneKind,
   checkPhone,
   isPossibleEmail,
   phoneExample,
@@ -18,7 +19,13 @@ import {
 
 // ---------- Phone ----------
 
-export function usePhoneField(stored?: string | null) {
+/**
+ * `kind` says what the number is for: "mobile" (default — texts/WhatsApp, e.g.
+ * an agency number) or "callback" (just a number to ring back, so an Omani
+ * landline is fine too — the enquiry form). The server action must check with
+ * the same kind.
+ */
+export function usePhoneField(stored?: string | null, kind: PhoneKind = "mobile") {
   const initial = splitPhone(stored ?? null);
   const [dialCode, setDialCode] = useState(initial.dialCode);
   const [number, setNumber] = useState(initial.number);
@@ -30,7 +37,8 @@ export function usePhoneField(stored?: string | null) {
     setNumber,
     touched,
     setTouched,
-    problem: checkPhone(dialCode, number),
+    kind,
+    problem: checkPhone(dialCode, number, kind),
   };
 }
 
@@ -68,9 +76,11 @@ export function PhoneField({
           ? t("errors.phoneTooLong", { code: field.dialCode })
           : field.problem === "mobilePrefix"
             ? t("errors.phoneMobilePrefix")
-            : field.problem === "unknownCode"
-              ? t("errors.phoneCode")
-              : null;
+            : field.problem === "omanPrefix"
+              ? t("errors.phoneOmanPrefix")
+              : field.problem === "unknownCode"
+                ? t("errors.phoneCode")
+                : null;
 
   return (
     <div>
@@ -90,7 +100,11 @@ export function PhoneField({
           >
             {DIAL_CODES.map((c) => (
               <option key={c.code} value={c.code}>
-                {t(`countries.${c.key}`)} {c.code}
+                {/* Code first, so the narrow box never cuts it off behind a
+                    long country name. Option text can't hold markup, so the
+                    code is wrapped in left-to-right isolate marks: "+968"
+                    never flips to "968+" next to an Arabic name. */}
+                {`\u2066${c.code}\u2069 ${t(`countries.${c.key}`)}`}
               </option>
             ))}
           </Select>
@@ -148,6 +162,7 @@ export function EmailField({
   required,
   disabled,
   serverError,
+  otherError,
 }: {
   id: string;
   name?: string;
@@ -157,9 +172,13 @@ export function EmailField({
   required?: boolean;
   disabled?: boolean;
   serverError?: boolean;
+  /** A message the form decides on (e.g. "enter your email" when left empty). */
+  otherError?: string | null;
 }) {
   const t = useTranslations("contact");
-  const showError = (field.touched && field.problem !== null) || !!serverError;
+  const shapeError = field.touched && field.problem ? t("errors.email") : null;
+  const message = shapeError ?? otherError ?? null;
+  const showError = message !== null || !!serverError;
 
   return (
     <div>
@@ -181,10 +200,8 @@ export function EmailField({
         disabled={disabled}
         error={showError}
       />
-      {hint && !(field.touched && field.problem) ? <Hint>{hint}</Hint> : null}
-      <FieldError>
-        {field.touched && field.problem ? t("errors.email") : null}
-      </FieldError>
+      {hint && !message ? <Hint>{hint}</Hint> : null}
+      <FieldError>{message}</FieldError>
     </div>
   );
 }

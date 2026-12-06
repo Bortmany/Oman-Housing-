@@ -165,6 +165,63 @@ expectEqual("cookie.path.kept", isValidCallbackCookie("/en/properties", ORIGIN),
 // does not THROW, which is what caused the 500.
 expectEqual("cookie.foreignHttp.noThrow", isValidCallbackCookie("https://evil.com/x", ORIGIN), true);
 
+// ---------------------------------------------------------------------------
+// Dot-segment and encoding tricks: each of these is NAVIGATED as another host
+// once a browser resolves it, though none starts with "//". The raw value
+// must never be checked and then a normalised (unchecked) form returned.
+// ---------------------------------------------------------------------------
+const HOSTILE = [
+  "/..//evil.example",
+  "/.//evil.example",
+  "/x/..//evil.example",
+  "/%2e%2e//evil.example",
+  "/%2E%2E//evil.example",
+  "/%2e//evil.example",
+  "/x/%2e%2e//evil.example",
+  "/%2f/evil.example",
+  "/%2F%2Fevil.example",
+  "%2F%2Fevil.example",
+  "/%5cevil.example",
+  "/%5c%5cevil.example",
+  "/\\/evil.example",
+  "/\t/evil.example",
+  "/\n//evil.example",
+  "/%09/evil.example",
+  "/%0a/evil.example",
+  "/%00",
+  "///evil.example",
+  "//evil.example/%2e%2e",
+  "https:/evil.example",
+  "http:evil.example",
+  "javascript:alert(1)",
+  "/%",
+  "/%E0%A4%A",
+  // Encoded slashes/dots/backslashes inside an otherwise ordinary path: the
+  // sign-up return value "/en/%2F%2Fevil.example" used to be kept and land on
+  // "/en/en/%2F%2Fevil.example" (a not-found page). Now: the default page.
+  "/en/%2F%2Fevil.example",
+  "/en/%2f%2fevil.example",
+  "/en/properties%2F..%2F..%2Fevil",
+  "/en/%2e%2e/account",
+  "/en/%5Cevil.example",
+  "/en/%252F%252Fevil.example",
+];
+for (const bad of HOSTILE) {
+  expectEqual(`hostile.fallsBack ${JSON.stringify(bad)}`, safePath(bad, FALLBACK), FALLBACK);
+  // And whatever the sign-in page would do with it never leaves the site.
+  const sent = safeRedirectUrl(bad, BASE);
+  expectEqual(`hostile.redirectStaysHome ${JSON.stringify(bad)}`, new URL(sent).origin, BASE);
+}
+
+// Ordinary addresses still work, rebuilt from the parsed parts.
+expectEqual("ok.query", safePath("/properties?hood=al-mouj&type=VILLA", FALLBACK), "/properties?hood=al-mouj&type=VILLA");
+expectEqual("ok.hash", safePath("/market#trends", FALLBACK), "/market#trends");
+expectEqual("ok.innerDotsResolved", safePath("/properties/../favorites", FALLBACK), "/favorites");
+expectEqual("ok.encodedQueryKept", safePath("/properties?q=a%26b", FALLBACK), "/properties?q=a%26b");
+// An encoded slash in the QUERY is an ordinary search value and is kept.
+expectEqual("ok.encodedSlashInQueryKept", safePath("/en/properties?q=a%2Fb", FALLBACK), "/en/properties?q=a%2Fb");
+expectEqual("ok.localePathKept", safePath("/en/properties/abc123", FALLBACK), "/en/properties/abc123");
+
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed`);
   process.exit(1);

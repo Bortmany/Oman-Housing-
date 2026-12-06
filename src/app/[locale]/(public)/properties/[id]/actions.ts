@@ -20,7 +20,9 @@ import {
 import {
   evaluateEnquiry,
   ENQUIRY_WINDOW_MS,
+  MAX_EMAIL_LENGTH,
   MAX_MESSAGE_LENGTH,
+  MAX_NAME_LENGTH,
 } from "@/lib/enquiry";
 import {
   DEFAULT_DIAL_CODE,
@@ -113,9 +115,9 @@ export type EnquiryActionState =
   | {
       status: "error";
       code: "invalid" | "rateLimited" | "unavailable";
-      // Which input failed validation (e.g. "email"), so the form can put a
-      // red ring on the right box. Absent for form-wide errors.
-      field?: string;
+      // Every input that failed validation (e.g. ["email"]), so the form can
+      // ring exactly those boxes. Absent for form-wide errors.
+      fields?: string[];
       // What the visitor typed, so a rejected enquiry is never retyped.
       values?: SubmittedValues;
     }
@@ -127,13 +129,13 @@ const ENQUIRY_FIELDS = ["listingId", "name", "email", "phoneCode", "phone", "mes
 const enquirySchema = z
   .object({
     listingId: z.string().min(1),
-    name: z.string().trim().min(1).max(120),
+    name: z.string().trim().min(1).max(MAX_NAME_LENGTH),
     // Shape check as well as zod's own — an address must be able to exist.
     email: z
       .string()
       .trim()
       .toLowerCase()
-      .max(200)
+      .max(MAX_EMAIL_LENGTH)
       .refine(isPossibleEmail),
     phoneCode: z.string().trim().default(DEFAULT_DIAL_CODE),
     phone: z.string().trim().max(40).optional(),
@@ -142,7 +144,9 @@ const enquirySchema = z
   // The number must be possible for the country code that was chosen.
   .superRefine((v, ctx) => {
     if (!v.phone) return;
-    if (checkPhone(v.phoneCode, v.phone) !== null) {
+    // A call-back number, so an Omani landline is accepted (same kind as the
+    // form's box in EnquiryCard).
+    if (checkPhone(v.phoneCode, v.phone, "callback") !== null) {
       ctx.addIssue({ code: "custom", path: ["phone"], message: "impossible" });
     }
   });
@@ -178,13 +182,14 @@ export async function sendEnquiryAction(
     message: formData.get("message"),
   });
   if (!parsed.success) {
-    const field = parsed.error.issues[0]?.path[0];
-    return {
-      status: "error",
-      code: "invalid",
-      field: typeof field === "string" ? field : undefined,
-      values: typed,
-    };
+    const fields = [
+      ...new Set(
+        parsed.error.issues
+          .map((issue) => issue.path[0])
+          .filter((f): f is string => typeof f === "string"),
+      ),
+    ];
+    return { status: "error", code: "invalid", fields, values: typed };
   }
   const d = parsed.data;
 
@@ -211,7 +216,7 @@ export async function sendEnquiryAction(
     email: d.email,
     // Code + number are stored as one string ("+968 91234567") in the existing
     // phone column — the dropdown is a UI aid, not a new database field.
-    phone: d.phone ? combinePhone(d.phoneCode, d.phone) : null,
+    phone: d.phone ? combinePhone(d.phoneCode, d.phone, "callback") : null,
     message: d.message,
   });
 

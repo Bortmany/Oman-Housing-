@@ -48,6 +48,27 @@ and ships its docs in `node_modules/next/dist/docs/`.**
 5. **Navigation via `src/i18n/navigation.ts`** (`Link`, `redirect`,
    `useRouter`, `usePathname`) — never `next/link` or `next/navigation`
    directly, or locale prefixes break.
+   **"Page not found" is decided in the request guard** (`src/proxy.ts`,
+   rules in `src/lib/notFoundRoutes.ts`): a `notFound()` during the first
+   server render gives a bare emergency page in this Next.js version (no
+   language, no theme script, nothing without JavaScript). So for full page
+   loads the guard answers unknown addresses and missing records (home, area,
+   admin records, own/feature listings, payment result) itself, with a real
+   404 and the screen drawn by the catch-all page inside the normal layout. A
+   new page goes into `KNOWN_PAGES` (the test fails until it does); a new
+   page that shows one record by id also gets a lookup there. The page's own
+   `notFound()` stays as the fallback for in-app navigation. Addresses with a
+   dot and no language (`/wp-login.php`, `/.env`) get the same screen in the
+   visitor's language; real files pass straight through, so a new file or
+   folder at the top of `public/` (or a new top-level `src/app` file such as
+   `manifest.ts`) goes into `STATIC_ROOT_ENTRIES` — the test fails until it
+   does (a new folder also goes into `STATIC_ROOT_FOLDERS`). Inside those
+   folders (`/map`, `/templates`) the guard checks the disk
+   (`src/lib/publicFiles.ts`), so `/templates/nope.csv` is "Page not found"
+   too, as is anything below a real top-level file (`/robots.txt/x`).
+   **Link to a file in `public/` with a plain `<a>`** (`ButtonFileLink` in
+   `src/components/ui/Button.tsx` for a button) — never the locale-aware
+   `Link`/`ButtonLink`, which puts `/en` or `/ar` in front and breaks it.
 6. **MarketStat scope uniqueness lives in code, not the DB.** All stat writes
    go through `upsertMarketStat` in `src/lib/db/market-stats.ts` (the unique
    index contains nullable columns, so Postgres can't enforce it).
@@ -68,7 +89,11 @@ and ships its docs in `node_modules/next/dist/docs/`.**
    or at least one ACTIVE one). Tests: `listings/rules.test.ts`, `listings/core.test.ts`
    (the first database-backed test; refuses to run off a `_test` database).
 9. **Calculators are pure functions** in `src/lib/calculators/` with tests in
-   `calculators.test.ts`. UI never contains financial math.
+   `calculators.test.ts`. UI never contains financial math. Every calculator
+   box is range-checked against the one shared table in
+   `src/lib/calculators/limits.ts` (rendered by `CalcField`); while any box is
+   invalid the results are hidden behind a "fix the field" note — never an
+   answer worked out from a swapped-in value.
 10. **Chart colors come from `src/lib/chartPalette.ts`** (validated, fixed
     order). One y-axis per chart, always.
 11. **Schema changes are real migration files.** Edit `prisma/schema.prisma`,
@@ -101,7 +126,18 @@ the seed creates is invented sample data and is written with `isSample: true`
 (badge "Sample data" / "بيانات تجريبية", no confidence percentage). Re-running
 it is idempotent and also re-flags seeded rows an older seed wrote without the
 flag (the `add_is_sample` migration does the same for databases seeded before
-it). Rows written through the app are never sample: `upsertMarketStat`
+it). The seed also moves any sample home an earlier seed pinned in the wrong
+place — the original seed or the first correction (November 2026) — but only
+homes still exactly where that seed put them (the seed's own title and note,
+never verified), so an edited home is never touched; it also changes the
+sample agency's old landline to a mobile if it is still exactly the old
+number. Its closing message lists only what that run actually added or
+repaired. `src/lib/seedPlaces.test.ts` checks every seeded area centre and
+home sits on dry, built-up land in its real community: outlines that follow
+the real shoreline, plus explicit checks against the sea, marinas, lagoons,
+canals, golf courses, the Qurum reserve and the big highways (map shapes from
+OpenStreetMap in `src/lib/seedPlacesGeo.ts`), that each home's description
+fits its spot, and that every pin an earlier seed got wrong is rejected. Rows written through the app are never sample: `upsertMarketStat`
 replaces a sample figure in place and marks it real. Sample listings and homes
 step aside publicly once a real live listing exists in the same neighbourhood
 and property type; admin screens always show every row, marked.

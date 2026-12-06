@@ -4,6 +4,7 @@
 // account: only the filters the search page understands are kept, in a fixed
 // order, blanks and over-long values are dropped, and junk never gets stored.
 import {
+  savedSearchDisplayName,
   isFrequency,
   normalizeSearchQuery,
   searchQueryToObject,
@@ -94,6 +95,14 @@ expectEqual(
 
 expectEqual("daily is a frequency", isFrequency("daily"), true);
 expectEqual("weekly is not a frequency", isFrequency("weekly"), false);
+
+// A name the site made is shown in the viewing language; a typed one as typed.
+{
+  const generated = { en: "For rent", ar: "للإيجار" };
+  expectEqual("displayName.englishSavedArabicView", savedSearchDisplayName("For rent", generated, "ar"), "للإيجار");
+  expectEqual("displayName.arabicSavedEnglishView", savedSearchDisplayName("للإيجار", generated, "en"), "For rent");
+  expectEqual("displayName.typedNameKept", savedSearchDisplayName("My beach flats", generated, "ar"), "My beach flats");
+}
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed`);

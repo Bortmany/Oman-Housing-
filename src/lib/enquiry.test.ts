@@ -1,5 +1,7 @@
 // Enquiry-guard and contact-field tests. Run with: npm test
-import { ENQUIRY_DAILY_CAP, evaluateEnquiry } from "./enquiry";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ENQUIRY_DAILY_CAP, enquiryTextProblems, evaluateEnquiry } from "./enquiry";
 import {
   checkPhone,
   combinePhone,
@@ -59,6 +61,31 @@ expectEqual(
   "+968 91234567",
 );
 
+// A call-back number (the optional box on the enquiry form) may be an Omani
+// landline: 8 digits starting with 2. Mobile boxes (agency number for WhatsApp,
+// owner number verified by SMS) keep refusing landlines — the default kind.
+expectEqual("phone.om.landline.mobileBox", checkPhone("+968", "24123456"), "mobilePrefix");
+expectEqual("phone.om.landline.callback", checkPhone("+968", "2412 3456", "callback"), null);
+expectEqual("phone.om.mobile.callback", checkPhone("+968", "9123 4567", "callback"), null);
+expectEqual("phone.om.mobile7.callback", checkPhone("+968", "7123 4567", "callback"), null);
+expectEqual("phone.om.badStart.callback", checkPhone("+968", "12345678", "callback"), "omanPrefix");
+expectEqual("phone.om.badStart5.callback", checkPhone("+968", "51234567", "callback"), "omanPrefix");
+expectEqual("phone.om.landlineShort.callback", checkPhone("+968", "2412345", "callback"), "tooShort");
+expectEqual("phone.om.landlineLong.callback", checkPhone("+968", "241234567", "callback"), "tooLong");
+expectEqual(
+  "phone.om.landline.callback.stored",
+  combinePhone("+968", "+968 2412 3456", "callback"),
+  "+968 24123456",
+);
+expectEqual(
+  "phone.om.landline.callback.trunkZero",
+  combinePhone("+968", "0096824123456", "callback"),
+  "+968 24123456",
+);
+// Other countries are unaffected by the kind.
+expectEqual("phone.ae.callback", checkPhone("+971", "50 123 4567", "callback"), null);
+expectEqual("phone.us.callback", checkPhone("+1", "555 123 4567", "callback"), null);
+
 // Per-country lengths: a doubled code or a local trunk zero is cleaned up, not
 // stored twice (the "+971 971501234567" bug).
 expectEqual("phone.ae.valid", checkPhone("+971", "50 123 4567"), null);
@@ -108,6 +135,56 @@ expectEqual("email.noAt", isPossibleEmail("ahmed.example.com"), false);
 expectEqual("email.noTld", isPossibleEmail("ahmed@example"), false);
 expectEqual("email.trailingDot", isPossibleEmail("ahmed@example."), false);
 expectEqual("email.spaces", isPossibleEmail("ahmed @example.com"), false);
+
+// Per-box enquiry checks: each box reports only its own problem, and a box
+// that has been fixed reports nothing (so its red ring and note go away).
+{
+  const keys = (v: object) => Object.keys(v).sort().join(",");
+  const empty = enquiryTextProblems({ name: "", email: "", message: "" });
+  expectEqual("enquiryBoxes.allEmpty", keys(empty), "email,message,name");
+  expectEqual("enquiryBoxes.emptyNameIsRequired", empty.name, "required");
+  // The tester's second attempt: name and message filled, email bad →
+  // only the email is wrong, and it is a shape problem, not "missing".
+  const badEmail = enquiryTextProblems({ name: "سالم البلوشي", email: "salem@", message: "Is it free?" });
+  expectEqual("enquiryBoxes.onlyEmailFlagged", keys(badEmail), "email");
+  expectEqual("enquiryBoxes.badEmailIsShape", badEmail.email, "shape");
+  const allGood = enquiryTextProblems({ name: "Salem", email: "salem@example.com", message: "Hello" });
+  expectEqual("enquiryBoxes.allGoodNoProblems", keys(allGood), "");
+  expectEqual("enquiryBoxes.spacesOnlyIsEmpty", enquiryTextProblems({ name: "  ", email: "a@b.om", message: "x" }).name, "required");
+  expectEqual("enquiryBoxes.messageTooLong", enquiryTextProblems({ name: "a", email: "a@b.om", message: "x".repeat(1001) }).message, "tooLong");
+}
+
+// Which box takes which kind of number (read from the source, so a refactor
+// that drops the kind is caught): the enquiry form's box and its server action
+// accept landlines; the agency number (WhatsApp) and the SMS-verified owner
+// number stay mobile-only (the default kind, never "callback").
+{
+  const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+  const enquiryAction = src("src/app/[locale]/(public)/properties/[id]/actions.ts");
+  expectEqual("kind.enquiryAction.check", enquiryAction.includes('checkPhone(v.phoneCode, v.phone, "callback")'), true);
+  expectEqual("kind.enquiryAction.store", enquiryAction.includes('combinePhone(d.phoneCode, d.phone, "callback")'), true);
+  expectEqual("kind.enquiryForm", src("src/components/marketplace/EnquiryCard.tsx").includes('usePhoneField(undefined, "callback")'), true);
+  for (const p of [
+    "src/app/[locale]/(public)/list-with-us/actions.ts",
+    "src/app/[locale]/(public)/list-with-us/AgencySignupForm.tsx",
+    "src/app/[locale]/(agency)/agency/actions.ts",
+    "src/app/[locale]/(agency)/agency/profile/AgencyProfileForm.tsx",
+    "src/lib/phoneVerify.ts",
+  ]) {
+    expectEqual(`kind.mobileOnly ${p}`, src(p).includes('"callback"'), false);
+  }
+  // Every mobile-only box is labelled as a mobile, in both languages.
+  const en = JSON.parse(src("messages/en.json"));
+  const ar = JSON.parse(src("messages/ar.json"));
+  expectEqual("label.agency.en", en.agency.signup.phone, "Mobile number");
+  expectEqual("label.agency.ar", ar.agency.signup.phone, "رقم الجوال");
+  expectEqual("label.ownerVerify.en", /mobile/i.test(en.owner.verify.phoneLabel), true);
+  expectEqual("label.ownerVerify.ar", ar.owner.verify.phoneLabel.includes("الجوال"), true);
+  expectEqual("label.mobilePrefix.ar.saysMobile", ar.contact.errors.phoneMobilePrefix.includes("الجوال"), true);
+  // The enquiry box says it takes either.
+  expectEqual("label.enquiry.en", /landline/.test(en.enquiry.phone), true);
+  expectEqual("label.enquiry.ar", ar.enquiry.phone.includes("أرضي"), true);
+}
 
 if (failures > 0) {
   console.error(`\n${failures} enquiry test(s) failed`);

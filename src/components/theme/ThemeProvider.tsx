@@ -11,6 +11,7 @@ import {
 import {
   DARK_MEDIA_QUERY,
   DEFAULT_THEME,
+  THEME_ATTR,
   THEME_STORAGE_KEY,
   type Theme,
 } from "./theme";
@@ -64,6 +65,7 @@ function prefersDark(): boolean {
 function applyTheme(theme: Theme) {
   const dark = theme === "dark" || (theme === "system" && prefersDark());
   document.documentElement.classList.toggle("dark", dark);
+  document.documentElement.setAttribute(THEME_ATTR, theme);
   emit();
 }
 

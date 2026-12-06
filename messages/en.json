@@ -70,7 +70,7 @@
     "teaserPrice": "Property price",
     "teaserDownPayment": "Down payment",
     "teaserYears": "Loan term",
-    "teaserYearsValue": "{years} years",
+    "teaserYearsValue": "{years, plural, one {# year} other {# years}}",
     "teaserMonthly": "Estimated monthly payment",
     "teaserNote": "Estimate only — assumes a {rate}% annual rate on a conventional loan. Actual bank terms differ.",
     "teaserFullCalculator": "Open the full mortgage calculator",
@@ -208,7 +208,7 @@
     "itcBadge": "Integrated Tourism Complex",
     "itcHint": "Foreign buyers may be eligible to own in this area. Verify with official authorities.",
     "sampleSize": "Sample size",
-    "months": "{count} months of data",
+    "months": "{count, plural, one {# month of data} other {# months of data}}",
     "vs": "vs",
     "selectA": "First neighborhood",
     "selectB": "Second neighborhood",
@@ -400,10 +400,7 @@
       "totalPaid": "Total paid over the term",
       "totalInterest": "Total interest",
       "totalProfit": "Total profit charged",
-      "amortization": "Balance over time",
-      "yearsRangeError": "Enter a duration between {min} and {max} years.",
-      "priceRangeError": "Enter a property price up to {max} OMR.",
-      "rateRangeError": "Enter a rate up to {max}%."
+      "amortization": "Balance over time"
     },
     "roi": {
       "title": "Return on investment",
@@ -421,11 +418,10 @@
       "annualCashFlow": "Annual cash flow",
       "cashOnCash": "Cash-on-cash return",
       "breakEven": "Break-even",
-      "breakEvenMonths": "{months} months (~{years} years)",
+      "breakEvenMonths": "{months, plural, one {# month} other {# months}} ({years, plural, =0 {under a year} one {~# year} other {~# years}})",
       "neverBreaksEven": "Does not break even with these inputs",
-      "totalReturn": "Estimated total return after {years} years",
-      "cumulativeCashFlow": "Cumulative cash flow",
-      "horizonRangeError": "Enter a horizon between {min} and {max} years."
+      "totalReturn": "Estimated total return after {years, plural, one {# year} other {# years}}",
+      "cumulativeCashFlow": "Cumulative cash flow"
     },
     "affordability": {
       "title": "What can I afford?",
@@ -439,8 +435,14 @@
       "maxLoan": "Amount you could finance",
       "totalPaid": "Total paid over the term",
       "dbrNote": "Assumes banks let your total monthly commitments reach {cap}% of your income (the ceiling used for housing finance in Oman). Your bank may be stricter, and counts income its own way.",
-      "showHomes": "Show homes in my budget",
-      "incomeRangeError": "Enter an amount up to {max} OMR."
+      "showHomes": "Show homes in my budget"
+    },
+    "limits": {
+      "amount": "Enter an amount from {min} to {max} OMR.",
+      "percent": "Enter a rate from {min}% to {max}%.",
+      "years": "Enter a number of years from {min} to {max}.",
+      "downOverPrice": "The down payment can't be more than the price.",
+      "fixFields": "Fix the field marked in red to see your results."
     }
   },
   "contact": {
@@ -475,6 +477,7 @@
       "phoneTooShort": "That number is too short for {code}.",
       "phoneTooLong": "That number is too long for {code}.",
       "phoneMobilePrefix": "Omani mobile numbers are 8 digits starting with 9 or 7.",
+      "phoneOmanPrefix": "Omani numbers are 8 digits: mobiles start with 9 or 7, landlines with 2.",
       "phoneCode": "Please choose a country code."
     }
   },
@@ -655,7 +658,8 @@
       "subtitle": "Everything waiting on you: agency listings to publish and user-submitted data to verify.",
       "dashHint": "Listings and data awaiting your review.",
       "allClear": "All clear — nothing is waiting for review.",
-      "pendingListings": "Agency listings awaiting publish",
+      "pendingAgencyListings": "Agency listings awaiting publish",
+      "pendingOwnerListings": "Private-owner listings awaiting publish",
       "publish": "Publish",
       "reject": "Reject",
       "unverifiedProperties": "Properties awaiting verification",
@@ -677,7 +681,8 @@
       "noPhotos": "No photos.",
       "removePhoto": "Remove photo",
       "noPhotosLeft": "Owners need at least one photo. If this one goes, the listing should be rejected or sent back.",
-      "rejectReason": "Reason (optional, shown to the seller)"
+      "rejectReason": "Reason (optional, shown to the seller)",
+      "showingSome": "Showing the first {shown} of {total}. As you clear these, the rest move up."
     },
     "agencies": {
       "title": "Agencies",
@@ -685,8 +690,8 @@
       "dashHint": "Approve agencies and manage plans.",
       "empty": "No agencies have signed up yet.",
       "license": "License",
-      "users": "{count} user(s)",
-      "listings": "{count} listing(s)",
+      "users": "{count, plural, one {# user} other {# users}}",
+      "listings": "{count, plural, one {# listing} other {# listings}}",
       "approved": "Approved",
       "pending": "Pending",
       "approve": "Approve",
@@ -716,7 +721,7 @@
     "bedroomsPlus": "{count}+",
     "applyFilters": "Apply filters",
     "clearFilters": "Clear",
-    "resultsCount": "{count} listings",
+    "resultsCount": "{count, plural, one {# listing} other {# listings}}",
     "noResults": "No listings match these filters.",
     "noResultsHint": "Try widening the price range or clearing a filter.",
     "sale": "For sale",
@@ -737,7 +742,7 @@
     "estimatedValue": "Estimated market value",
     "listedRent": "Listed rent (asking)",
     "expectedRent": "Expected market rent",
-    "pricePerSqm": "Price per sqm",
+    "pricePerSqm": "Estimated value per sqm",
     "rentalYield": "Gross rental yield",
     "investmentScore": "Investment score",
     "insufficientData": "Insufficient data",
@@ -758,7 +763,7 @@
     "removeFilter": "Remove filter: {name}",
     "chipMinPrice": "From {value}",
     "chipMaxPrice": "Up to {value}",
-    "mapHint": "{count} of these listings have a location on the map.",
+    "mapHint": "{count, plural, one {# of these listings has} other {# of these listings have}} a location on the map.",
     "savedSearchAll": "All properties",
     "rentBasisThisProperty": "Worked out from this property's {area} at the area's rent per square metre ({rentPerSqm}).",
     "rentBasisAreaAverage": "Area average, not this property's own rent. Left out of the yield and the score.",
@@ -774,9 +779,12 @@
       "previous": "Previous photo",
       "close": "Close",
       "open": "Open photo {n}",
-      "viewAll": "View all {count} photos",
+      "viewAll": "{count, plural, one {View # photo} other {View all # photos}}",
       "unavailable": "Photo unavailable"
-    }
+    },
+    "areaPricePerSqm": "Area average price per sqm",
+    "askingPricePerSqm": "Asking price per sqm",
+    "askingPricePerSqmNote": "The asking price of {price} divided by {area}."
   },
   "ads": {
     "label": "Ad · إعلان",
@@ -922,8 +930,8 @@
     "aboutListing": "Which listing?",
     "name": "Your name",
     "email": "Your email",
-    "phone": "Phone",
-    "phoneHint": "Optional — lets the seller call you back.",
+    "phone": "Phone (mobile or landline)",
+    "phoneHint": "Optional — a number the seller can call you back on.",
     "message": "Message",
     "messagePlaceholder": "e.g. Is this still available? Can I arrange a viewing?",
     "send": "Send enquiry",
@@ -933,9 +941,13 @@
     "consent": "Your name, email and phone are shared with the listing agency or owner. See our",
     "consentLink": "Privacy Policy.",
     "errors": {
-      "invalid": "Please fill in your name, a valid email, and a message.",
+      "invalid": "Please check the boxes marked in red.",
       "rateLimited": "You've sent several enquiries recently. Please try again later.",
-      "unavailable": "This listing is no longer available for enquiries."
+      "unavailable": "This listing is no longer available for enquiries.",
+      "nameRequired": "Enter your name.",
+      "emailRequired": "Enter your email address.",
+      "messageRequired": "Write a short message for the seller.",
+      "messageTooLong": "Keep your message to 1,000 characters or fewer."
     },
     "myEnquiries": "My enquiries",
     "myEnquiriesEmpty": "You haven't sent any enquiries yet.",
@@ -976,8 +988,8 @@
       "licenseNo": "License number",
       "licenseExample": "e.g. 1234567",
       "licenseHint": "Optional — helps us verify you faster.",
-      "phone": "Phone",
-      "phoneHint": "Shown on your listings so buyers can call or WhatsApp you.",
+      "phone": "Mobile number",
+      "phoneHint": "A mobile, not a landline: it's shown on your listings so buyers can call or WhatsApp you. Omani mobiles are 8 digits starting with 9 or 7.",
       "loginSection": "Your login",
       "contactName": "Your name",
       "email": "Email",
@@ -1000,9 +1012,9 @@
       "approved": "Your agency is approved. Published listings appear on the public marketplace.",
       "pending": "Your agency is awaiting approval. You can add listings now — they go live once we approve your agency and each listing.",
       "plan": "Your plan",
-      "allowance": "{used} of {limit} listing slots used · {remaining} remaining.",
-      "allowanceUnlimited": "{used} listings · unlimited slots.",
-      "allowanceOver": "{used} listings, which is over your plan's limit of {limit}. Listings already live stay live, but you can't add more until you upgrade or withdraw some.",
+      "allowance": "{used} of {limit, plural, one {# listing slot} other {# listing slots}} used · {remaining} remaining.",
+      "allowanceUnlimited": "{used, plural, one {# listing} other {# listings}} · unlimited slots.",
+      "allowanceOver": "{used, plural, one {# listing} other {# listings}}, which is over your plan's limit of {limit}. Listings already live stay live, but you can't add more until you upgrade or withdraw some.",
       "quickLinks": "Quick links"
     },
     "nav": {
@@ -1075,9 +1087,9 @@
       "collectPhotos": "Property photos — photos uploaded for a listing are stored on our server and shown publicly with that listing.",
       "collectAi": "AI analyst questions — when you ask the AI property analyst a question, the question and the answer are saved with your account, so there is an auditable record of what the analyst said. The question text is also processed by our AI service provider in order to generate the answer.",
       "collectFavorites": "Favourites — which listings you have saved, linked to your account.",
-    "collectAds": "Advertising — we sell the advertisements on this site directly to advertisers. No advertising network is involved and no third-party advertising script runs here. Ads are always marked “Ad”. We count how many times each ad is shown and how many times it is clicked. These are totals only: they are not linked to your account, and we do not keep your address, device or browsing history for this. Your network address is used only briefly in the server’s memory to stop repeated counting and abuse, and is not saved. When you click an ad you leave this site for the advertiser’s own website, which has its own privacy rules. Advertisers’ pictures are stored on our own server.",
-    "collectPayments": "Payments — when you pay to feature a listing, you pay on the payment gateway’s own secure page (Thawani Pay, once it is switched on). Your card details are entered there and never reach us or our server. We keep a record of the payment: the listing it was for, the amount, its status, the gateway’s reference number and the gateway’s confirmation of it (with any card, email or phone details removed), and your account. Payments arranged by bank transfer are recorded by the site administrator in the same way, with a note, and without any card details.",
-    "collectTechnical": "Technical basics — a login cookie that keeps you signed in, and short-lived counters that protect the site against abuse. We do not use advertising or tracking cookies, and no advertising network or third-party advertising script runs on this site. If technical error monitoring is switched on, reports about server faults may be processed solely to keep the site working. Maps load background tiles from a third-party map server, which can see your device's IP address.",
+      "collectAds": "Advertising — we sell the advertisements on this site directly to advertisers. No advertising network is involved and no third-party advertising script runs here. Ads are always marked “Ad”. We count how many times each ad is shown and how many times it is clicked. These are totals only: they are not linked to your account, and we do not keep your address, device or browsing history for this. Your network address is used only briefly in the server’s memory to stop repeated counting and abuse, and is not saved. When you click an ad you leave this site for the advertiser’s own website, which has its own privacy rules. Advertisers’ pictures are stored on our own server.",
+      "collectPayments": "Payments — when you pay to feature a listing, you pay on the payment gateway’s own secure page (Thawani Pay, once it is switched on). Your card details are entered there and never reach us or our server. We keep a record of the payment: the listing it was for, the amount, its status, the gateway’s reference number and the gateway’s confirmation of it (with any card, email or phone details removed), and your account. Payments arranged by bank transfer are recorded by the site administrator in the same way, with a note, and without any card details.",
+      "collectTechnical": "Technical basics — a login cookie that keeps you signed in, and short-lived counters that protect the site against abuse. We do not use advertising or tracking cookies, and no advertising network or third-party advertising script runs on this site. If technical error monitoring is switched on, reports about server faults may be processed solely to keep the site working. Maps load background tiles from a third-party map server, which can see your device's IP address.",
       "collectStats": "Visitor statistics — if switched on, we count visits with a privacy-friendly tool: which pages are viewed and, roughly, which country and type of device visitors use. It sets no cookies, does not follow you between websites, and does not identify you personally.",
       "useTitle": "How we use it",
       "useBody": "We use this information only to run the service: to operate your account, to pass your enquiry to the right agency, to show listings and market data, to answer your questions to the AI analyst, and to keep the site safe. We do not sell personal information.",
@@ -1101,9 +1113,9 @@
       "accountsBody": "Keep your login details private and give us accurate information. We may suspend accounts that abuse the service, send spam enquiries, or try to disrupt the site.",
       "listingsTitle": "Listings and agencies",
       "listingsBody": "Agencies are responsible for the accuracy of the listings they submit. Submitted listings are reviewed before publication, but we do not guarantee any listing's accuracy, availability, or price — confirm details directly with the agency. Private owners may list only properties they own or are allowed to list, may have up to 3 live or in-review listings at once, and may upload only photos they have the right to publish, without identifiable people, car number plates or documents. We may remove any listing and suspend any account that looks fake or misleading. Agencies that upload market figures may submit only data they are entitled to share; such figures are shown as agency-submitted until an administrator approves them.",
-    "adsTitle": "Advertising, featured listings and payments",
-    "adsBody": "Some placements on this site are paid. Ads are marked “Ad” and featured listings are marked “Featured”. Paying for a placement does not change how a listing is reviewed, the source label on any figure, or any estimate or score we show, and it is not an endorsement by us. Featured listings: the fee is shown in Omani rials at checkout before you pay, and buys 30 days. A featured listing is shown among the first results in matching searches for the paid period (at most 3 featured listings appear on one results page, and they take turns), and only while the listing is live; we promise no other position or number of views. Advertisers: ads are sold directly under an agreement between us and the advertiser, with the price and dates agreed beforehand. Artwork must be truthful, lawful and not misleading, and must not copy the look of our figures, badges or labels. We may refuse, pause or remove any ad or listing that breaks these terms or misleads people. Fees are not refunded when a listing is removed for breaking these terms. If a payment was taken but the featuring did not start, contact us at the address below and we will fix it or refund you in full.",
-    "liabilityTitle": "Liability",
+      "adsTitle": "Advertising, featured listings and payments",
+      "adsBody": "Some placements on this site are paid. Ads are marked “Ad” and featured listings are marked “Featured”. Paying for a placement does not change how a listing is reviewed, the source label on any figure, or any estimate or score we show, and it is not an endorsement by us. Featured listings: the fee is shown in Omani rials at checkout before you pay, and buys 30 days. A featured listing is shown among the first results in matching searches for the paid period (at most 3 featured listings appear on one results page, and they take turns), and only while the listing is live; we promise no other position or number of views. Advertisers: ads are sold directly under an agreement between us and the advertiser, with the price and dates agreed beforehand. Artwork must be truthful, lawful and not misleading, and must not copy the look of our figures, badges or labels. We may refuse, pause or remove any ad or listing that breaks these terms or misleads people. Fees are not refunded when a listing is removed for breaking these terms. If a payment was taken but the featuring did not start, contact us at the address below and we will fix it or refund you in full.",
+      "liabilityTitle": "Liability",
       "liabilityBody": "The service is provided as-is. To the extent permitted by law, we accept no liability for decisions made based on the information shown here. Nothing in these terms excludes liability that cannot be excluded under Omani law.",
       "lawTitle": "Governing law",
       "lawBody": "These terms are governed by the laws of the Sultanate of Oman.",
@@ -1121,11 +1133,11 @@
     "panelBody": "Works out averages from active listings, at least 5 per figure. Never replaces an official or verified figure. Runs automatically each day.",
     "recompute": "Recompute now",
     "running": "Working it out…",
-    "result": "Done. {written} figures written, {kept} left alone because an official or verified figure exists, {removed} removed because there are now fewer than 5 listings.",
-    "rateLimited": "Too many recalculations. Try again in {minutes} minutes.",
+    "result": "Done. {written, plural, one {# figure} other {# figures}} written, {kept} left alone because an official or verified figure exists, {removed} removed because there are now fewer than 5 listings.",
+    "rateLimited": "Too many recalculations. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "bulkLink": "Bulk upload official data",
     "recomputeHint": "Works out today's averages right now instead of waiting for the daily run.",
-    "lastRun": "Last computed: {date}. {n} averages currently live.",
+    "lastRun": "Last computed: {date}. {n, plural, =0 {No averages currently live} one {# average currently live} other {# averages currently live}}.",
     "neverRun": "Not computed yet — your shop is just warming up.",
     "nothing": "Nothing to work out yet — a figure needs at least 5 live listings.",
     "serverError": "Something went wrong. Nothing was changed. Try again."
@@ -1162,7 +1174,7 @@
     "trustStrip": "Nothing here is public until the site owner approves it.",
     "notApproved": "Your agency needs to be approved before you can upload data.",
     "notApprovedHint": "You will be able to upload as soon as the owner approves your agency.",
-    "queueFull": "You already have {n} figures waiting for review. Please wait until the owner has reviewed some of them.",
+    "queueFull": "You already have {n, plural, one {# figure} other {# figures}} waiting for review. Please wait until the owner has reviewed some of them.",
     "limits": "Up to 100 rows per file. Neighborhood rows are allowed; they are checked by the owner.",
     "check": "Check file",
     "step1": "Download the template and fill in one row per figure.",
@@ -1176,13 +1188,13 @@
     "chooseAnother": "Choose a different file",
     "emptyTitle": "Your preview will appear here",
     "emptyBody": "Nothing is sent until you press the send button. Pick a file and press Check file.",
-    "summaryOk": "{ready} figures ready to send · {skipped} will be skipped because a figure already exists · no problems",
+    "summaryOk": "{ready, plural, =0 {No figures ready to send} one {# figure ready to send} other {# figures ready to send}} · {skipped} will be skipped because a figure already exists · no problems",
     "summaryProblems": "{count, plural, one {# problem found} other {# problems found}}. Fix the file and check it again. Nothing was saved.",
     "savedAs": "These will be sent as",
-    "previewHeading": "Preview (first {n} figures)",
-    "moreFigures": "…and {n} more figures will also be sent",
+    "previewHeading": "Preview ({n, plural, one {first figure} other {first # figures}})",
+    "moreFigures": "…{n, plural, one {and # more figure will also be sent} other {and # more figures will also be sent}}",
     "problemsHeading": "Problems",
-    "moreProblems": "…and {n} more problems",
+    "moreProblems": "…{n, plural, one {and # more problem} other {and # more problems}}",
     "showGood": "Show the figures that are fine",
     "emptyValue": "(empty)",
     "col": {
@@ -1204,25 +1216,25 @@
       "skipped": "Will be skipped — a figure already exists"
     },
     "skippedHint": "We never replace an existing figure with an uploaded one.",
-    "submit": "Send {n} figures for review",
+    "submit": "Send {n, plural, one {# figure} other {# figures}} for review",
     "sending": "Sending…",
     "importBlocked": "Fix the problems in the list first.",
     "allSkipped": "Every row already has a figure, so there is nothing to send.",
-    "done": "Received {n} figures. They are not public yet — the site owner reviews each one first.",
-    "skipped": "{n} rows were skipped because a figure already exists for that area, type and month.",
+    "done": "Received {n, plural, one {# figure. It is not public yet — the site owner reviews it first.} other {# figures. They are not public yet — the site owner reviews each one first.}}",
+    "skipped": "{n, plural, one {# row was} other {# rows were}} skipped because a figure already exists for that area, type and month.",
     "thanks": "Thank you — every figure you share makes the market clearer.",
     "another": "Upload more data",
     "back": "Back to dashboard",
     "dashboardButton": "Upload market data",
-    "donePartial": "Sent {saved} of {total} figures before an error stopped the upload. It is safe to upload the same file again.",
-    "rateLimited": "Too many uploads. Try again in {minutes} minutes.",
+    "donePartial": "Sent {saved} of {total, plural, one {# figure} other {# figures}} before an error stopped the upload. It is safe to upload the same file again.",
+    "rateLimited": "Too many uploads. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "notAllowed": "You do not have permission to do this.",
     "serverError": "Something went wrong. Nothing was changed. Try again."
   },
   "csvImport": {
     "errors": {
       "fileTooBig": "The file is larger than 500 KB. Split it into smaller files.",
-      "tooManyRows": "The file has more than {max} rows. Split it and upload the parts one by one.",
+      "tooManyRows": "The file has more than {max, plural, one {# row} other {# rows}}. Split it and upload the parts one by one.",
       "notCsv": "This does not look like a CSV file. Save it as \"CSV UTF-8 (comma delimited)\" and try again.",
       "notUtf8": "The file is not saved as UTF-8, so Arabic names cannot be read. Save it as \"CSV UTF-8\" and try again.",
       "wrongDelimiter": "The columns must be separated by commas. This file uses semicolons or tabs.",
@@ -1279,10 +1291,10 @@
     "summaryOk": "{ready, plural, one {# figure ready} other {# figures ready}} · {replace} will replace an existing figure · no problems",
     "summaryProblems": "{count, plural, one {# problem found} other {# problems found}}. Fix the file and check it again. Nothing was saved.",
     "savedAs": "These will be saved as",
-    "previewHeading": "Preview (first {n} figures)",
-    "moreFigures": "…and {n} more figures will also be imported",
+    "previewHeading": "Preview ({n, plural, one {first figure} other {first # figures}})",
+    "moreFigures": "…{n, plural, one {and # more figure will also be imported} other {and # more figures will also be imported}}",
     "problemsHeading": "Problems",
-    "moreProblems": "…and {n} more problems",
+    "moreProblems": "…{n, plural, one {and # more problem} other {and # more problems}}",
     "showGood": "Show the figures that are fine",
     "emptyValue": "(empty)",
     "col": {
@@ -1304,15 +1316,15 @@
       "replaces": "Replaces an existing figure"
     },
     "replacesHint": "A figure already exists for this area, type and month. Importing will overwrite it.",
-    "import": "Import {n} figures",
+    "import": "Import {n, plural, one {# figure} other {# figures}}",
     "importing": "Importing…",
     "importBlocked": "Fix the problems in the list first.",
-    "done": "Imported {n} official figures ({r} replaced an existing figure).",
+    "done": "Imported {n, plural, one {# official figure} other {# official figures}} ({r} replaced an existing figure).",
     "doneNote": "Every figure keeps its source link and the Official statistic label.",
-    "donePartial": "Saved {saved} of {total} figures before an error stopped the import. It is safe to upload the same file again.",
+    "donePartial": "Saved {saved} of {total, plural, one {# figure} other {# figures}} before an error stopped the import. It is safe to upload the same file again.",
     "viewStats": "View market statistics",
     "another": "Upload another file",
-    "rateLimited": "Too many uploads. Try again in {minutes} minutes.",
+    "rateLimited": "Too many uploads. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "notAllowed": "You do not have permission to do this.",
     "serverError": "Something went wrong. Nothing was changed. Try again."
   },
@@ -1334,7 +1346,7 @@
     "tierReturns": "Your plan ({tier}) returns when the launch ends.",
     "ownerCta": {
       "title": "Selling or renting your own home?",
-      "body": "Private owners can list up to {limit} properties free. We check every listing before it goes public.",
+      "body": "Private owners can list up to {limit, plural, one {# property} other {# properties}} free. We check every listing before it goes public.",
       "button": "List as an owner"
     }
   },
@@ -1373,7 +1385,7 @@
       "codeLabel": "6-digit code",
       "confirm": "Confirm",
       "resend": "Send a new code",
-      "resendWait": "You can ask for a new code in {seconds} seconds.",
+      "resendWait": "You can ask for a new code in {seconds, plural, one {# second} other {# seconds}}.",
       "changeNumber": "Use a different number",
       "done": "Phone verified. You can now add your property.",
       "errors": {
@@ -1402,8 +1414,8 @@
     "newListing": "Add a property",
     "newLede": "Add the details and photos. Nothing is public until our team has checked it.",
     "list": {
-      "capLine": "{used} of {limit} live or in-review listings used.",
-      "capReached": "You've reached the limit of {limit} live or in-review listings. Withdraw one, or mark it as sold or rented, to add another.",
+      "capLine": "{used} of {limit, plural, one {# live or in-review listing} other {# live or in-review listings}} used.",
+      "capReached": "You've reached the limit of {limit, plural, one {# live or in-review listing} other {# live or in-review listings}}. Withdraw one, or mark it as sold or rented, to add another.",
       "capHint": "Drafts don't count toward the limit.",
       "empty": "You haven't listed a property yet.",
       "emptyHint": "Add your first property. It's free, and we check it before it goes public.",
@@ -1428,7 +1440,8 @@
       "phoneConsent": "Show my verified phone number ({phone}) on this listing so buyers can call or WhatsApp me.",
       "tickRequired": "Tick this box to continue.",
       "tickNote": "We ask for these two confirmations each time you send a listing for review. They are not saved with a draft, so please tick them again.",
-      "reviewNotice": "Every listing is checked by our team before it appears publicly. Your first listing may take a little longer."
+      "reviewNotice": "Every listing is checked by our team before it appears publicly. Your first listing may take a little longer.",
+      "phoneConsentRequired": "Required: buyers reach a private owner by phone, so a listing can't go live without a number to call."
     }
   },
   "myListing": {
@@ -1504,7 +1517,7 @@
       "wholeNumber": "Whole numbers only.",
       "amountUnclear": "Type the number with one decimal point, like 120.5 — thousands can be written 100,000 or 100000.",
       "yearRange": "Enter a year between 1900 and 2100.",
-      "tooLong": "This is too long (maximum {max} characters).",
+      "tooLong": "This is too long (maximum {max, plural, one {# character} other {# characters}}).",
       "invalidChoice": "Choose one of the options in the list."
     },
     "form": {
@@ -1517,13 +1530,13 @@
       "selectPlaceholder": "Choose…",
       "englishHint": "The English title is required because it shows on the English version of the site. The Arabic title is optional.",
       "photosTitle": "Photos",
-      "photosHint": "Add up to {max} photos, {size} MB each (JPEG, PNG or WebP). The first photo is the cover. Photos are reviewed with the listing before anything goes public.",
+      "photosHint": "Add up to {max, plural, one {# photo} other {# photos}}, {size} MB each (JPEG, PNG or WebP). The first photo is the cover. Photos are reviewed with the listing before anything goes public.",
       "photosRights": "Only upload photos you have the right to publish. Don't include people's faces, car number plates or documents.",
       "addPhotosTitle": "Add photos of the property",
-      "addPhotosLimits": "Up to {max} photos, {size} MB each",
+      "addPhotosLimits": "Up to {max, plural, one {# photo} other {# photos}}, {size} MB each",
       "photosAdd": "Choose photos",
       "photosAddMore": "Add more",
-      "photosMax": "You've added the maximum of {max}.",
+      "photosMax": "You've added the maximum of {max, plural, one {# photo} other {# photos}}.",
       "photosDrop": "Drop to add",
       "photosCount": "{count, plural, =0 {No photos yet} one {# photo} other {# photos}}",
       "photoCover": "Cover",
@@ -1544,7 +1557,7 @@
       "photoUploading": "Uploading {current} of {total}…",
       "photoErrorSize": "“{name}” is larger than {size} MB.",
       "photoErrorType": "“{name}” isn't a JPEG, PNG or WebP photo.",
-      "photoErrorLimit": "You can add up to {max} photos.",
+      "photoErrorLimit": "You can add up to {max, plural, one {# photo} other {# photos}}.",
       "photoErrorFailed": "“{name}” couldn't be uploaded. Try again.",
       "photoRateLimited": "You've uploaded a lot of photos in the last hour. Please try again later.",
       "photosNeedAttention": "These photos need attention",
@@ -1580,7 +1593,7 @@
     "sourceLabel": "Weakest source shown on this map:",
     "latestNote": "Each area shows its latest recorded month.",
     "sampleNote": "This map currently shows sample data only — not real market prices.",
-    "unplaced": "{count} areas have figures but no map position yet — see the cards below.",
+    "unplaced": "{count, plural, one {# area has} other {# areas have}} figures but no map position yet — see the cards below.",
     "popupPrice": "{value} per sqm",
     "popupSample": "Sample size: {count}",
     "popupMonth": "Figure for {month}",
@@ -1597,7 +1610,7 @@
     "movedHint": "You moved the map. Press the button to see listings in this area.",
     "areaChip": "Map area",
     "removeArea": "Remove map area",
-    "inArea": "{count} listings in this map area",
+    "inArea": "{count, plural, one {# listing} other {# listings}} in this map area",
     "noneInArea": "No listings in this map area.",
     "noneInAreaHint": "Zoom out or move the map, then press “Search this area” again.",
     "noLocationNote": "Listings with no exact map spot are placed at the centre of their area and marked as approximate.",
@@ -1646,5 +1659,12 @@
     "propertyDescriptionRent": "{type} in {area}, {city}. Asking rent {price} {period}.",
     "propertyDescriptionNoPrice": "{type} in {area}, {city}.",
     "defaultShareAlt": "Oman Property Intelligence — homes by the sea in Muscat"
+  },
+  "noAccess": {
+    "title": "You don't have access to this page",
+    "body": "You're signed in, but your account can't open this page — it is only for the site's administrators or for agencies.",
+    "home": "Go to the home page",
+    "account": "Go to my account",
+    "switchAccount": "Sign in with a different account"
   }
 }

@@ -1,5 +1,10 @@
 import { PrismaClient, PropertyType, OwnershipEligibility } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import {
+  atPositionWhere,
+  previousSeedPositions,
+  seedSummary,
+} from "../src/lib/seedRun";
 
 const prisma = new PrismaClient();
 
@@ -24,6 +29,10 @@ const SAMPLE_STAT_NOTE = "Sample data for demonstration — replace with real fi
 const SAMPLE_PROPERTY_NOTE = "Sample record for demonstration.";
 const SAMPLE_VALUATION_NOTE =
   "Sample AI-estimated valuation for demonstration; not a professional appraisal.";
+// The sample agency's number: a (made-up) Omani MOBILE, as its sign-up form
+// requires. The landline an older seed used is kept only to repair it.
+const SAMPLE_AGENCY_PHONE = "+968 9100 0142";
+const OLD_SAMPLE_AGENCY_PHONE = "+968 2400 0000";
 
 const GOVERNORATES = [
   { slug: "muscat", nameEn: "Muscat", nameAr: "مسقط" },
@@ -50,69 +59,92 @@ type SeedNeighborhood = {
   villa?: { price: number; rent: number; sqm: number };
 };
 
+// The area centres an older seed used (several were off: Al Mouj's was in
+// the sea, Muscat Hills' on the airport, Hawana Salalah's in the desert).
+// Kept only so the repair step below can recognise a home the old seed placed
+// and has not been touched since. Never used for anything new.
+const OLD_NEIGHBORHOOD_CENTRES: Record<string, { lat: number; lng: number }> = {
+  "al-mouj": { lat: 23.6435, lng: 58.2645 },
+  "muscat-hills": { lat: 23.6010, lng: 58.2985 },
+  "al-hail": { lat: 23.6470, lng: 58.1960 },
+  qurum: { lat: 23.6090, lng: 58.4780 },
+  "al-khuwair": { lat: 23.6000, lng: 58.4350 },
+  ghubrah: { lat: 23.5940, lng: 58.4000 },
+  "madinat-sultan-qaboos": { lat: 23.5985, lng: 58.4266 },
+  bausher: { lat: 23.5770, lng: 58.3990 },
+  ruwi: { lat: 23.5940, lng: 58.5450 },
+  "salalah-center": { lat: 17.0190, lng: 54.0890 },
+  "hawana-salalah": { lat: 17.0370, lng: 54.2420 },
+};
+
+// Area centres: a building or residential street inside each named community
+// — never water, a highway, a golf fairway or a reserve. Each point was checked
+// in November 2026 against OpenStreetMap (the map tiles, a reverse lookup, and
+// the community's own outlines); src/lib/seedPlaces.test.ts keeps them there.
+// Re-running the seed updates them.
 const NEIGHBORHOODS: SeedNeighborhood[] = [
   {
     slug: "al-mouj", nameEn: "Al Mouj", nameAr: "الموج", city: "seeb",
-    lat: 23.6435, lng: 58.2645, isITC: true,
+    lat: 23.6262, lng: 58.2724, isITC: true,
     apt: { price: 120_000, rent: 650, sqm: 105 },
     villa: { price: 400_000, rent: 1_800, sqm: 320 },
   },
   {
     slug: "muscat-hills", nameEn: "Muscat Hills", nameAr: "تلال مسقط", city: "seeb",
-    lat: 23.6010, lng: 58.2985, isITC: true,
+    lat: 23.5662, lng: 58.3089, isITC: true,
     apt: { price: 85_000, rent: 500, sqm: 100 },
     villa: { price: 300_000, rent: 1_400, sqm: 300 },
   },
   {
     slug: "al-hail", nameEn: "Al Hail", nameAr: "الحيل", city: "seeb",
-    lat: 23.6470, lng: 58.1960,
+    lat: 23.6359, lng: 58.2218,
     apt: { price: 40_000, rent: 280, sqm: 95 },
     villa: { price: 160_000, rent: 700, sqm: 300 },
   },
   {
     slug: "qurum", nameEn: "Qurum", nameAr: "القرم", city: "bawshar",
-    lat: 23.6090, lng: 58.4780,
+    lat: 23.6205, lng: 58.4987,
     apt: { price: 70_000, rent: 450, sqm: 100 },
     villa: { price: 350_000, rent: 1_500, sqm: 350 },
   },
   {
     slug: "al-khuwair", nameEn: "Al Khuwair", nameAr: "الخوير", city: "bawshar",
-    lat: 23.6000, lng: 58.4350,
+    lat: 23.5896, lng: 58.4339,
     apt: { price: 55_000, rent: 375, sqm: 95 },
     villa: { price: 200_000, rent: 900, sqm: 300 },
   },
   {
     slug: "ghubrah", nameEn: "Al Ghubrah", nameAr: "الغبرة", city: "bawshar",
-    lat: 23.5940, lng: 58.4000,
+    lat: 23.6018, lng: 58.4062,
     apt: { price: 60_000, rent: 400, sqm: 100 },
     villa: { price: 220_000, rent: 1_000, sqm: 310 },
   },
   {
     slug: "madinat-sultan-qaboos", nameEn: "Madinat Sultan Qaboos", nameAr: "مدينة السلطان قابوس", city: "bawshar",
-    lat: 23.5985, lng: 58.4266,
+    lat: 23.5982, lng: 58.4572,
     apt: { price: 75_000, rent: 500, sqm: 105 },
     villa: { price: 320_000, rent: 1_400, sqm: 340 },
   },
   {
     slug: "bausher", nameEn: "Bausher", nameAr: "بوشر", city: "bawshar",
-    lat: 23.5770, lng: 58.3990,
+    lat: 23.5616, lng: 58.4132,
     apt: { price: 45_000, rent: 300, sqm: 95 },
     villa: { price: 180_000, rent: 750, sqm: 300 },
   },
   {
     slug: "ruwi", nameEn: "Ruwi", nameAr: "روي", city: "muttrah",
-    lat: 23.5940, lng: 58.5450,
+    lat: 23.5880, lng: 58.5441,
     apt: { price: 35_000, rent: 250, sqm: 85 },
   },
   {
     slug: "salalah-center", nameEn: "Salalah Center", nameAr: "وسط صلالة", city: "salalah",
-    lat: 17.0190, lng: 54.0890,
+    lat: 17.0184, lng: 54.0818,
     apt: { price: 30_000, rent: 200, sqm: 95 },
     villa: { price: 120_000, rent: 500, sqm: 320 },
   },
   {
     slug: "hawana-salalah", nameEn: "Hawana Salalah", nameAr: "هوانا صلالة", city: "salalah",
-    lat: 17.0370, lng: 54.2420, isITC: true,
+    lat: 17.0307, lng: 54.2984, isITC: true,
     apt: { price: 90_000, rent: 550, sqm: 100 },
     villa: { price: 280_000, rent: 1_300, sqm: 300 },
   },
@@ -289,25 +321,39 @@ async function main() {
     baths: number | null;
     sqm: number;
     year: number;
-    dLat: number;
-    dLng: number;
+    // Where the home actually is: a building or residential street inside the
+    // named community that fits its description (the marina-view flat on the
+    // marina's quay, the golf villa on a street beside the course, the beach
+    // villa within walking distance of the beach). Each point was checked in
+    // November 2026 on the map tiles and by reverse lookup against
+    // OpenStreetMap; src/lib/seedPlaces.test.ts keeps them on land.
+    lat: number;
+    lng: number;
+    // Where the first correction (November 2026, round 1) put it — several of
+    // those were still wrong (Al Mouj's in the sea). Used only by the repair.
+    r1Lat: number;
+    r1Lng: number;
+    // Where the original seed put it (its area's old centre + these offsets) —
+    // used only to move a home the seed itself misplaced; see the repair below.
+    oldDLat: number;
+    oldDLng: number;
   }> = [
-    { hood: "al-mouj", type: "APARTMENT", titleEn: "2BR marina-view apartment, Al Mouj", titleAr: "شقة غرفتين بإطلالة على المارينا، الموج", beds: 2, baths: 2, sqm: 110, year: 2019, dLat: 0.002, dLng: 0.003 },
-    { hood: "al-mouj", type: "APARTMENT", titleEn: "1BR garden apartment, Al Mouj", titleAr: "شقة غرفة واحدة مع حديقة، الموج", beds: 1, baths: 1, sqm: 75, year: 2021, dLat: -0.001, dLng: 0.004 },
-    { hood: "al-mouj", type: "VILLA", titleEn: "4BR golf-course villa, Al Mouj", titleAr: "فيلا 4 غرف على ملعب الجولف، الموج", beds: 4, baths: 5, sqm: 380, year: 2018, dLat: 0.003, dLng: -0.002 },
-    { hood: "muscat-hills", type: "VILLA", titleEn: "3BR villa with pool, Muscat Hills", titleAr: "فيلا 3 غرف مع مسبح، تلال مسقط", beds: 3, baths: 4, sqm: 310, year: 2016, dLat: 0.001, dLng: 0.002 },
-    { hood: "muscat-hills", type: "APARTMENT", titleEn: "2BR fairway apartment, Muscat Hills", titleAr: "شقة غرفتين مطلة على الملعب، تلال مسقط", beds: 2, baths: 2, sqm: 105, year: 2017, dLat: -0.002, dLng: 0.001 },
-    { hood: "qurum", type: "VILLA", titleEn: "5BR family villa near Qurum beach", titleAr: "فيلا عائلية 5 غرف قرب شاطئ القرم", beds: 5, baths: 6, sqm: 420, year: 2010, dLat: 0.002, dLng: 0.002 },
-    { hood: "qurum", type: "APARTMENT", titleEn: "3BR apartment, Qurum heights", titleAr: "شقة 3 غرف، مرتفعات القرم", beds: 3, baths: 3, sqm: 140, year: 2014, dLat: -0.001, dLng: -0.003 },
-    { hood: "al-khuwair", type: "APARTMENT", titleEn: "2BR apartment near ministries, Al Khuwair", titleAr: "شقة غرفتين قرب الوزارات، الخوير", beds: 2, baths: 2, sqm: 95, year: 2015, dLat: 0.001, dLng: 0.001 },
-    { hood: "ghubrah", type: "APARTMENT", titleEn: "2BR apartment, Al Ghubrah North", titleAr: "شقة غرفتين، الغبرة الشمالية", beds: 2, baths: 2, sqm: 100, year: 2018, dLat: 0.002, dLng: -0.001 },
-    { hood: "madinat-sultan-qaboos", type: "VILLA", titleEn: "4BR villa, Madinat Sultan Qaboos", titleAr: "فيلا 4 غرف، مدينة السلطان قابوس", beds: 4, baths: 4, sqm: 350, year: 2008, dLat: -0.002, dLng: 0.002 },
-    { hood: "bausher", type: "APARTMENT", titleEn: "1BR apartment, Bausher", titleAr: "شقة غرفة واحدة، بوشر", beds: 1, baths: 1, sqm: 70, year: 2020, dLat: 0.001, dLng: 0.003 },
-    { hood: "al-hail", type: "VILLA", titleEn: "3BR townhouse-style villa, Al Hail South", titleAr: "فيلا بطراز تاون هاوس 3 غرف، الحيل الجنوبية", beds: 3, baths: 3, sqm: 280, year: 2019, dLat: -0.001, dLng: 0.002 },
-    { hood: "ruwi", type: "APARTMENT", titleEn: "2BR apartment, Ruwi high street", titleAr: "شقة غرفتين، شارع روي الرئيسي", beds: 2, baths: 1, sqm: 85, year: 2005, dLat: 0.001, dLng: -0.001 },
-    { hood: "salalah-center", type: "VILLA", titleEn: "4BR villa, central Salalah", titleAr: "فيلا 4 غرف، وسط صلالة", beds: 4, baths: 4, sqm: 340, year: 2012, dLat: 0.002, dLng: 0.001 },
-    { hood: "hawana-salalah", type: "APARTMENT", titleEn: "1BR lagoon apartment, Hawana Salalah", titleAr: "شقة غرفة واحدة على البحيرة، هوانا صلالة", beds: 1, baths: 1, sqm: 80, year: 2019, dLat: 0.001, dLng: 0.002 },
-    { hood: "hawana-salalah", type: "VILLA", titleEn: "3BR beach villa, Hawana Salalah", titleAr: "فيلا شاطئية 3 غرف، هوانا صلالة", beds: 3, baths: 3, sqm: 290, year: 2020, dLat: -0.001, dLng: 0.003 },
+    { hood: "al-mouj", type: "APARTMENT", titleEn: "2BR marina-view apartment, Al Mouj", titleAr: "شقة غرفتين بإطلالة على المارينا، الموج", beds: 2, baths: 2, sqm: 110, year: 2019, lat: 23.6303, lng: 58.2688, r1Lat: 23.6315, r1Lng: 58.2690, oldDLat: 0.002, oldDLng: 0.003 },
+    { hood: "al-mouj", type: "APARTMENT", titleEn: "1BR garden apartment, Al Mouj", titleAr: "شقة غرفة واحدة مع حديقة، الموج", beds: 1, baths: 1, sqm: 75, year: 2021, lat: 23.6284, lng: 58.2701, r1Lat: 23.6265, r1Lng: 58.2760, oldDLat: -0.001, oldDLng: 0.004 },
+    { hood: "al-mouj", type: "VILLA", titleEn: "4BR golf-course villa, Al Mouj", titleAr: "فيلا 4 غرف على ملعب الجولف، الموج", beds: 4, baths: 5, sqm: 380, year: 2018, lat: 23.6178, lng: 58.2847, r1Lat: 23.6205, r1Lng: 58.2900, oldDLat: 0.003, oldDLng: -0.002 },
+    { hood: "muscat-hills", type: "VILLA", titleEn: "3BR villa with pool, Muscat Hills", titleAr: "فيلا 3 غرف مع مسبح، تلال مسقط", beds: 3, baths: 4, sqm: 310, year: 2016, lat: 23.5730, lng: 58.3114, r1Lat: 23.5740, r1Lng: 58.3020, oldDLat: 0.001, oldDLng: 0.002 },
+    { hood: "muscat-hills", type: "APARTMENT", titleEn: "2BR fairway apartment, Muscat Hills", titleAr: "شقة غرفتين مطلة على الملعب، تلال مسقط", beds: 2, baths: 2, sqm: 105, year: 2017, lat: 23.5649, lng: 58.3062, r1Lat: 23.5700, r1Lng: 58.3010, oldDLat: -0.002, oldDLng: 0.001 },
+    { hood: "qurum", type: "VILLA", titleEn: "5BR family villa near Qurum beach", titleAr: "فيلا عائلية 5 غرف قرب شاطئ القرم", beds: 5, baths: 6, sqm: 420, year: 2010, lat: 23.6260, lng: 58.4859, r1Lat: 23.6130, r1Lng: 58.5010, oldDLat: 0.002, oldDLng: 0.002 },
+    { hood: "qurum", type: "APARTMENT", titleEn: "3BR apartment, Qurum heights", titleAr: "شقة 3 غرف، مرتفعات القرم", beds: 3, baths: 3, sqm: 140, year: 2014, lat: 23.6215, lng: 58.4984, r1Lat: 23.6195, r1Lng: 58.4840, oldDLat: -0.001, oldDLng: -0.003 },
+    { hood: "al-khuwair", type: "APARTMENT", titleEn: "2BR apartment near ministries, Al Khuwair", titleAr: "شقة غرفتين قرب الوزارات، الخوير", beds: 2, baths: 2, sqm: 95, year: 2015, lat: 23.5888, lng: 58.4315, r1Lat: 23.5890, r1Lng: 58.4320, oldDLat: 0.001, oldDLng: 0.001 },
+    { hood: "ghubrah", type: "APARTMENT", titleEn: "2BR apartment, Al Ghubrah North", titleAr: "شقة غرفتين، الغبرة الشمالية", beds: 2, baths: 2, sqm: 100, year: 2018, lat: 23.6002, lng: 58.4050, r1Lat: 23.5990, r1Lng: 58.4010, oldDLat: 0.002, oldDLng: -0.001 },
+    { hood: "madinat-sultan-qaboos", type: "VILLA", titleEn: "4BR villa, Madinat Sultan Qaboos", titleAr: "فيلا 4 غرف، مدينة السلطان قابوس", beds: 4, baths: 4, sqm: 350, year: 2008, lat: 23.5974, lng: 58.4592, r1Lat: 23.5970, r1Lng: 58.4580, oldDLat: -0.002, oldDLng: 0.002 },
+    { hood: "bausher", type: "APARTMENT", titleEn: "1BR apartment, Bausher", titleAr: "شقة غرفة واحدة، بوشر", beds: 1, baths: 1, sqm: 70, year: 2020, lat: 23.5602, lng: 58.4007, r1Lat: 23.5680, r1Lng: 58.4010, oldDLat: 0.001, oldDLng: 0.003 },
+    { hood: "al-hail", type: "VILLA", titleEn: "3BR townhouse-style villa, Al Hail South", titleAr: "فيلا بطراز تاون هاوس 3 غرف، الحيل الجنوبية", beds: 3, baths: 3, sqm: 280, year: 2019, lat: 23.6253, lng: 58.2149, r1Lat: 23.6250, r1Lng: 58.2150, oldDLat: -0.001, oldDLng: 0.002 },
+    { hood: "ruwi", type: "APARTMENT", titleEn: "2BR apartment, Ruwi high street", titleAr: "شقة غرفتين، شارع روي الرئيسي", beds: 2, baths: 1, sqm: 85, year: 2005, lat: 23.5900, lng: 58.5449, r1Lat: 23.5900, r1Lng: 58.5440, oldDLat: 0.001, oldDLng: -0.001 },
+    { hood: "salalah-center", type: "VILLA", titleEn: "4BR villa, central Salalah", titleAr: "فيلا 4 غرف، وسط صلالة", beds: 4, baths: 4, sqm: 340, year: 2012, lat: 17.0193, lng: 54.0838, r1Lat: 17.0195, r1Lng: 54.0895, oldDLat: 0.002, oldDLng: 0.001 },
+    { hood: "hawana-salalah", type: "APARTMENT", titleEn: "1BR lagoon apartment, Hawana Salalah", titleAr: "شقة غرفة واحدة على البحيرة، هوانا صلالة", beds: 1, baths: 1, sqm: 80, year: 2019, lat: 17.0339, lng: 54.3004, r1Lat: 17.0345, r1Lng: 54.3000, oldDLat: 0.001, oldDLng: 0.002 },
+    { hood: "hawana-salalah", type: "VILLA", titleEn: "3BR beach villa, Hawana Salalah", titleAr: "فيلا شاطئية 3 غرف، هوانا صلالة", beds: 3, baths: 3, sqm: 290, year: 2020, lat: 17.0291, lng: 54.2940, r1Lat: 17.0310, r1Lng: 54.3040, oldDLat: -0.001, oldDLng: 0.003 },
   ];
 
   let propCount = 0;
@@ -334,8 +380,8 @@ async function main() {
         bathrooms: p.baths,
         areaSqm: p.sqm,
         yearBuilt: p.year,
-        lat: hood.lat + p.dLat,
-        lng: hood.lng + p.dLng,
+        lat: p.lat,
+        lng: p.lng,
         provenance: "USER_SUBMITTED",
         confidence: 0.6,
         sourceNote: SAMPLE_PROPERTY_NOTE,
@@ -355,6 +401,37 @@ async function main() {
     },
     data: { isSample: true },
   });
+
+  // Repair: move seeded homes an earlier seed pinned in the wrong place — the
+  // original seed (in the sea at Al Mouj, on the airport at Muscat Hills, in
+  // empty desert at Hawana) or the first correction (still in the sea or the
+  // marina at Al Mouj, on fairways at Muscat Hills, in the Qurum reserve, by
+  // the Bausher motorway). Only a home still EXACTLY where one of those put
+  // it is moved — the seed's own title and note, never verified, and that
+  // position to the metre — so a position anyone has since edited is left
+  // alone. Nothing is deleted; only `lat` and `lng` change.
+  let movedProps = 0;
+  for (const p of SAMPLE_PROPERTIES) {
+    const earlier = previousSeedPositions(
+      { lat: p.lat, lng: p.lng },
+      { lat: p.r1Lat, lng: p.r1Lng },
+      OLD_NEIGHBORHOOD_CENTRES[p.hood],
+      { dLat: p.oldDLat, dLng: p.oldDLng },
+    );
+    for (const spot of earlier) {
+      const moved = await prisma.property.updateMany({
+        where: {
+          titleEn: p.titleEn,
+          sourceNote: SAMPLE_PROPERTY_NOTE,
+          isSample: true,
+          verifiedAt: null,
+          ...atPositionWhere(spot),
+        },
+        data: { lat: p.lat, lng: p.lng },
+      });
+      movedProps += moved.count;
+    }
+  }
 
   // --- Sample listings & valuations (Phase 3) --------------------------------
   // Deterministic assignment over the seeded properties (sorted by titleEn):
@@ -488,6 +565,11 @@ async function main() {
 
   // ---------- Phase 5: a sample agency, its login, a listing, an enquiry ----------
   // So the agency portal and the admin/agency inboxes are demoable out of the box.
+  // The agency number is shown on listings for calls and WhatsApp, so it must
+  // be a mobile (the agency sign-up form refuses landlines). An older seed
+  // gave it a landline; fix that only if it is still exactly that number.
+  const agencyExisted =
+    (await prisma.agency.count({ where: { slug: "bay-estates" } })) > 0;
   const agency = await prisma.agency.upsert({
     where: { slug: "bay-estates" },
     update: {},
@@ -497,12 +579,18 @@ async function main() {
       nameAr: "عقارات الخليج",
       licenseNo: "OM-RE-2024-0142",
       email: "hello@bayestates.example",
-      phone: "+968 2400 0000",
+      phone: SAMPLE_AGENCY_PHONE,
       isApproved: true,
       tier: "PREMIUM",
     },
   });
+  const agencyPhoneFixed = await prisma.agency.updateMany({
+    where: { slug: "bay-estates", phone: OLD_SAMPLE_AGENCY_PHONE },
+    data: { phone: SAMPLE_AGENCY_PHONE },
+  });
 
+  const agencyLoginExisted =
+    (await prisma.user.count({ where: { email: "agency@example.com" } })) > 0;
   await prisma.user.upsert({
     where: { email: "agency@example.com" },
     update: {},
@@ -529,12 +617,15 @@ async function main() {
         where: { status: "ACTIVE", agencyId: null, isSample: true },
         orderBy: { createdAt: "asc" },
       });
+  let agencyListingHandedOver = false;
+  let enquiryCreated = false;
   if (someActive) {
     if (someActive.agencyId !== agency.id) {
       await prisma.listing.update({
         where: { id: someActive.id },
         data: { agencyId: agency.id },
       });
+      agencyListingHandedOver = true;
     }
 
     // A sample enquiry on that listing.
@@ -554,12 +645,32 @@ async function main() {
           status: "NEW",
         },
       });
+      enquiryCreated = true;
     }
   }
 
   console.log(
-    `Done. ${GOVERNORATES.length} governorates, ${CITIES.length} cities, ${NEIGHBORHOODS.length} neighborhoods, +${statCount} market stats, +${propCount} properties, +${listingCount} listings, +${valuationCount} valuations, +1 sample agency (agency@example.com), +1 sample enquiry. ` +
-      `Re-flagged as sample: ${flaggedStats.count} stats, ${flaggedProps.count} properties, ${flaggedListings.count} listings, ${flaggedValuations.count} valuations.`,
+    seedSummary({
+      governorates: GOVERNORATES.length,
+      cities: CITIES.length,
+      neighborhoods: NEIGHBORHOODS.length,
+      stats: statCount,
+      properties: propCount,
+      listings: listingCount,
+      valuations: valuationCount,
+      agencyCreated: !agencyExisted,
+      agencyLoginCreated: !agencyLoginExisted,
+      agencyPhoneFixed: agencyPhoneFixed.count > 0,
+      agencyListingHandedOver,
+      enquiryCreated,
+      reflagged: {
+        stats: flaggedStats.count,
+        properties: flaggedProps.count,
+        listings: flaggedListings.count,
+        valuations: flaggedValuations.count,
+      },
+      movedHomes: movedProps,
+    }),
   );
 }
 

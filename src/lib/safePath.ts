@@ -5,20 +5,76 @@
  * guard). Falls back to a safe default when the value doesn't look like an
  * in-app path.
  *
- * Browsers silently drop tab/newline/carriage-return characters and treat a
- * backslash the same as a forward slash when parsing a URL. That means
- * `/\evil.com` (or `/\t/evil.com`) is NAVIGATED as `//evil.com` —
- * protocol-relative, i.e. a different host — even though the raw string
- * doesn't start with `//`. Normalize the same way BEFORE the same-origin
- * check, or that class of value sails through.
+ * Browsers silently drop tab/newline/carriage-return characters, treat a
+ * backslash the same as a forward slash, and resolve dot-segments, so
+ * `/\\evil.com`, `/\t/evil.com` and `/..//evil.com` are all NAVIGATED as
+ * `//evil.com` — another host — though none starts with `//`. So: refuse
+ * backslashes and control characters outright, resolve the path with the URL
+ * parser first, and check what it resolves to (also after decoding %-escapes
+ * once, so `/%2e%2e//evil.com` is caught too). The ONE helper for every
+ * "where to go next" address in the app (login/sign-up callbackUrl, form
+ * redirectTo values, the Auth.js callback below).
  */
 export function safePath(raw: unknown, fallback: string): string {
-  const s = String(raw ?? "")
-    .replace(/[\t\r\n]/g, "")
-    .replace(/\\/g, "/");
+  const input = String(raw ?? "");
+  // Decode once, only to look for tricks hidden behind %-escapes ("%2e%2e" is
+  // "..", "%5c" a backslash). A value that can't be decoded is refused.
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(input);
+  } catch {
+    return fallback;
+  }
+  if (!isCleanPath(input) || !isCleanPath(decoded)) return fallback;
+  // An encoded slash, backslash or dot in the PATH part ("/en/%2F%2Fevil",
+  // "/%2e%2e/x", or double-encoded "%252F") has no use in a real in-app address
+  // and only lands on a broken or surprising page, so it is refused too. The
+  // query string may still carry them ("?q=a%2Fb" is an ordinary search).
+  if (ENCODED_PATH_TRICK.test(pathPart(input)) || ENCODED_PATH_TRICK.test(pathPart(decoded))) {
+    return fallback;
+  }
 
-  if (!s.startsWith("/") || s.startsWith("//")) return fallback;
-  return s;
+  // Resolve against a fixed dummy origin with the real URL parser — the way a
+  // browser would — so dot-segments ("/..//evil", "/.//evil", "/x/..//evil")
+  // are worked out BEFORE the check, not after. Both the raw and the decoded
+  // form must stay on the dummy origin and resolve to a clean path.
+  let result = "";
+  for (const candidate of [input, decoded]) {
+    let url: URL;
+    try {
+      url = new URL(candidate, DUMMY_ORIGIN);
+    } catch {
+      return fallback;
+    }
+    if (url.origin !== DUMMY_ORIGIN) return fallback;
+    const rebuilt = `${url.pathname}${url.search}${url.hash}`;
+    if (!isCleanPath(rebuilt)) return fallback;
+    if (candidate === input) result = rebuilt;
+  }
+  // The answer is built only from the parsed pieces, then checked once more.
+  return isCleanPath(result) ? result : fallback;
+}
+
+/** %-escapes for "/", "\\" and "." — never needed in an in-app path. */
+const ENCODED_PATH_TRICK = /%(?:2f|5c|2e)/i;
+
+/** The path part of an address: everything before the first "?" or "#". */
+function pathPart(value: string): string {
+  return value.split(/[?#]/, 1)[0];
+}
+
+/** A fixed, never-real origin used only to resolve paths with the URL parser. */
+const DUMMY_ORIGIN = "http://safe-path.invalid";
+
+/**
+ * Exactly one leading "/", nothing that a browser would read as another host
+ * ("//", "/\"), and no backslashes or control characters anywhere (browsers
+ * drop tabs/newlines and treat "\\" as "/" — the classic bypasses).
+ */
+function isCleanPath(value: string): boolean {
+  if (!value.startsWith("/")) return false;
+  if (value.startsWith("//") || value.startsWith("/\\")) return false;
+  return !/[\\\u0000-\u001f\u007f]/.test(value);
 }
 
 /**

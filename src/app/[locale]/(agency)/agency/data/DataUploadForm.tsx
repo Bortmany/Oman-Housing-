@@ -10,7 +10,7 @@ import {
   type UploadState,
 } from "./actions";
 import type { FileError, RowError } from "@/lib/csv/marketStatsImport";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonFileLink, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Hint, Label } from "@/components/ui/Field";
 import { Skeleton, SkeletonTableRows } from "@/components/ui/Skeleton";
@@ -138,14 +138,14 @@ export function DataUploadForm({ intro }: { intro: ReactNode }) {
 
         <Card>
           <form ref={formRef} onSubmit={submit} className="space-y-4">
-            <ButtonLink
+            <ButtonFileLink
               href="/templates/market-stats-template.csv"
               variant="secondary"
               download
               className="w-full"
             >
               {t("template")}
-            </ButtonLink>
+            </ButtonFileLink>
             <Hint>{t("templateHint")}</Hint>
 
             <div>

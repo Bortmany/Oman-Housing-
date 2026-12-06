@@ -1,20 +1,18 @@
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { Link } from "@/i18n/navigation";
+import { NotFoundScreen } from "@/components/layout/NotFoundScreen";
 
-// Shown inside the locale layout, so Arabic visitors get Arabic text (and the
-// right-to-left page) instead of the plain English default.
-export default async function LocaleNotFound() {
+// Shown inside the locale layout when a page calls notFound() during in-app
+// navigation. Full page loads of not-found addresses are answered earlier, by
+// the request guard (src/proxy.ts → the catch-all page), because a notFound()
+// during the first server render gets a bare emergency page instead.
+// The title below is also the one a 404 full page load shows: with a 404
+// status Next.js takes the page title from this file, not from the page.
+export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("common");
-  return (
-    <div className="mx-auto max-w-xl px-4 py-16 text-center">
-      <h1 className="text-2xl font-semibold text-stone-900 dark:text-stone-100">{t("notFound")}</h1>
-      <p className="mt-2 text-stone-600 dark:text-stone-300">{t("notFoundHint")}</p>
-      <Link
-        href="/"
-        className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
-      >
-        {t("goHome")}
-      </Link>
-    </div>
-  );
+  return { title: t("notFound"), robots: { index: false, follow: false } };
+}
+
+export default function LocaleNotFound() {
+  return <NotFoundScreen />;
 }

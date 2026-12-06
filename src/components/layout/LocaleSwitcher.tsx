@@ -4,8 +4,11 @@ import { useLocale } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { saveLocaleCarry } from "./LocaleCarry";
 
-// Switches between English and Arabic while staying on the same page.
+// Switches between English and Arabic while staying on the same page — and at
+// the same place on it, with anything typed but not yet sent kept (see
+// LocaleCarry.tsx). Search filters ride along in the address as before.
 export function LocaleSwitcher() {
   const locale = useLocale();
   const pathname = usePathname();
@@ -15,7 +18,8 @@ export function LocaleSwitcher() {
 
   function switchLocale() {
     const query = Object.fromEntries(searchParams.entries());
-    router.replace({ pathname, query }, { locale: other });
+    saveLocaleCarry(pathname);
+    router.replace({ pathname, query }, { locale: other, scroll: false });
   }
 
   // The hint is written in the language you would switch TO, on purpose —

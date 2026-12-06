@@ -756,6 +756,9 @@ export function ListingForm({
               {to("phoneConsent", { phone: "⁦" + (ownerPhone ?? "") + "⁩" })}
             </span>
           </label>
+          {/* Honest about it: this box reads like a choice, but an owner's
+              listing can't go live without a number buyers can call. */}
+          <p className="ms-8 text-xs text-stone-500 dark:text-stone-400">{to("phoneConsentRequired")}</p>
           {tickErr && !tickPhone && <FieldError>{to("tickRequired")}</FieldError>}
           <p className="text-xs text-stone-500 dark:text-stone-400">{to("reviewNotice")}</p>
         </Card>

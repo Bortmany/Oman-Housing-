@@ -73,3 +73,18 @@ export function searchQueryToObject(query: string): Record<string, string> {
 export function isFrequency(value: unknown): value is Frequency {
   return FREQUENCIES.includes(value as Frequency);
 }
+
+/**
+ * The name to show for a saved search in `locale`. `generated` holds the name
+ * the site would give these filters in each language. If the stored name is
+ * one of those, it was the site's own name, so it is shown in the viewing
+ * language; any other stored name (one a person chose) is shown as typed.
+ */
+export function savedSearchDisplayName(
+  stored: string,
+  generated: Record<string, string>,
+  locale: string,
+): string {
+  const isSiteName = Object.values(generated).includes(stored);
+  return isSiteName ? (generated[locale] ?? stored) : stored;
+}

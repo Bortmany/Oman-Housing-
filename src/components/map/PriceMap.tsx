@@ -266,7 +266,7 @@ export function PriceMap({ model }: { model: PriceMapModel }) {
         )}
         {model.unplaced > 0 && (
           <p className="text-stone-600 dark:text-stone-400">
-            {t("unplaced", { count: String(model.unplaced) })}
+            {t("unplaced", { count: model.unplaced })}
           </p>
         )}
       </div>

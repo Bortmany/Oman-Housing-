@@ -29,6 +29,6 @@ export async function enforceAdminPage(): Promise<Session> {
   // Not an admin: redirect() throws internally, so nothing below runs and the
   // page never reaches its DB query. The throw is unreachable but satisfies
   // the non-null return type.
-  redirect({ href: "/login", locale: await getLocale() });
+  redirect({ href: session ? "/no-access" : "/login", locale: await getLocale() });
   throw new Error("unreachable");
 }

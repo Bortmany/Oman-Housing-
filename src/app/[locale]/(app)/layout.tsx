@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
 import { redirect } from "@/i18n/navigation";
+import { NoBackCache } from "@/components/layout/NoBackCache";
 
 // Everything in this group requires a signed-in user.
 // Signed-in areas are never offered to search engines (robots.txt also asks
@@ -15,5 +16,10 @@ export default async function AppLayout({
 }) {
   const [session, locale] = await Promise.all([auth(), getLocale()]);
   if (!session) redirect({ href: "/login", locale });
-  return <>{children}</>;
+  return (
+    <>
+      <NoBackCache />
+      {children}
+    </>
+  );
 }

@@ -27,7 +27,7 @@ export default async function AccountPage() {
 
   const [enquiries, savedSearches, phoneRow] = await Promise.all([
     inquiriesForUser(session.user.id),
-    savedSearchesForUser(session.user.id),
+    savedSearchesForUser(session.user.id, locale),
     prisma.user.findUnique({
       where: { id: session.user.id },
       select: { phone: true, phoneVerifiedAt: true },
@@ -125,7 +125,7 @@ export default async function AccountPage() {
                     }}
                     className="font-medium text-stone-900 hover:text-teal-800 dark:text-stone-100 dark:hover:text-teal-300"
                   >
-                    {search.name}
+                    {search.displayName}
                   </Link>
                   <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
                     {ts("frequencyLabel")}: {ts(`frequency.${search.frequency}`)}

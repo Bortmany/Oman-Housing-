@@ -9,6 +9,7 @@ import { Footer } from "@/components/layout/Footer";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { ThemeInitScript } from "@/components/theme/ThemeInitScript";
 import { StatsScript } from "@/components/analytics/StatsScript";
+import { LocaleCarryRestorer } from "@/components/layout/LocaleCarry";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { defaultShareImage, ogLocale } from "@/lib/seoCore";
 import "../globals.css";
@@ -94,6 +95,7 @@ export default async function LocaleLayout({
             <Header />
             <main className="flex-1">{children}</main>
             <Footer />
+            <LocaleCarryRestorer />
           </ThemeProvider>
         </NextIntlClientProvider>
         <StatsScript />

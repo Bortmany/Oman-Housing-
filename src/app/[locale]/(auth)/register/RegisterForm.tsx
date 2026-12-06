@@ -13,16 +13,15 @@ import {
 import { Button } from "@/components/ui/Button";
 import { typedOr } from "@/lib/formValues";
 import { Turnstile } from "@/components/ui/Turnstile";
+import { safePath } from "@/lib/safePath";
 
 export function RegisterForm({ inviteRequired }: { inviteRequired: boolean }) {
   const t = useTranslations("auth");
   const tc = useTranslations("contact");
   const email = useEmailField();
   const rawCallback = useSearchParams().get("callbackUrl");
-  const callbackUrl =
-    rawCallback?.startsWith("/") && !rawCallback.startsWith("//")
-      ? rawCallback
-      : "";
+  // The one shared address check (the server action checks again).
+  const callbackUrl = safePath(rawCallback, "");
   const [state, action, pending] = useActionState<RegisterState, FormData>(
     registerUser,
     null,

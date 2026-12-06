@@ -47,6 +47,18 @@ export function isKnownDialCode(value: string): boolean {
 /** How many digits a number can have for a code, and (Oman) how it may start. */
 type PhoneRule = { min: number; max: number; startsWith?: readonly string[] };
 
+/**
+ * What a phone box is for. "mobile" (the default, and the safe choice) is for a
+ * number that must take texts or WhatsApp: the agency number shown on its
+ * listings, the owner number verified by SMS. "callback" is for a number
+ * someone only needs to ring back — the optional box on the enquiry form —
+ * where an Omani landline (8 digits starting with 2) is just as good.
+ */
+export type PhoneKind = "mobile" | "callback";
+
+/** Any Omani number someone can ring: mobiles (9/7) and landlines (2, e.g. 2412 3456). */
+const OMAN_CALLBACK_RULE: PhoneRule = { min: 8, max: 8, startsWith: ["2", "7", "9"] };
+
 const PHONE_RULES: Record<string, PhoneRule> = {
   "+968": { min: 8, max: 8, startsWith: ["7", "9"] }, // Omani mobiles
   "+971": { min: 9, max: 9 }, // UAE
@@ -63,7 +75,8 @@ const PHONE_RULES: Record<string, PhoneRule> = {
 /** Anything else: a sane 6–12 digits. */
 const DEFAULT_PHONE_RULE: PhoneRule = { min: 6, max: 12 };
 
-export function phoneRule(dialCode: string): PhoneRule {
+export function phoneRule(dialCode: string, kind: PhoneKind = "mobile"): PhoneRule {
+  if (kind === "callback" && dialCode === "+968") return OMAN_CALLBACK_RULE;
   return PHONE_RULES[dialCode] ?? DEFAULT_PHONE_RULE;
 }
 
@@ -83,8 +96,8 @@ function toLatinDigits(raw: string): string {
   return out;
 }
 
-function fitsRule(dialCode: string, digits: string): boolean {
-  const rule = phoneRule(dialCode);
+function fitsRule(dialCode: string, digits: string, kind: PhoneKind): boolean {
+  const rule = phoneRule(dialCode, kind);
   if (digits.length < rule.min || digits.length > rule.max) return false;
   if (rule.startsWith && !rule.startsWith.includes(digits[0])) return false;
   return true;
@@ -103,11 +116,15 @@ function withoutTrunkZero(digits: string): string | null {
  * number into a possible one, so a valid number is never mangled. With "Other"
  * selected we don't know the country's habits, so the digits stay as typed.
  */
-export function normalizePhone(dialCode: string, raw: string): string {
+export function normalizePhone(
+  dialCode: string,
+  raw: string,
+  kind: PhoneKind = "mobile",
+): string {
   const cleaned = toLatinDigits(raw.trim());
   if (!/^\d+$/.test(cleaned)) return cleaned; // let checkPhone report it
   if (dialCode === OTHER_DIAL_CODE) return cleaned;
-  if (fitsRule(dialCode, cleaned)) return cleaned; // already possible: leave it
+  if (fitsRule(dialCode, cleaned, kind)) return cleaned; // already possible: leave it
 
   const codeDigits = dialCode.replace(/\D/g, "");
   const candidates: string[] = [];
@@ -125,7 +142,7 @@ export function normalizePhone(dialCode: string, raw: string): string {
       if (trimmed !== null) candidates.push(trimmed);
     }
   }
-  return candidates.find((c) => fitsRule(dialCode, c)) ?? cleaned;
+  return candidates.find((c) => fitsRule(dialCode, c, kind)) ?? cleaned;
 }
 
 /**
@@ -141,23 +158,31 @@ export type PhoneProblem =
   | "digits"
   | "tooShort"
   | "tooLong"
-  | "mobilePrefix";
+  | "mobilePrefix"
+  | "omanPrefix";
 
 /**
  * Is this number possible for the selected country code? Returns the problem, or
  * null when the number is fine — an empty number is "fine" here, because whether
- * a phone is required is the form's decision, not this rule's.
+ * a phone is required is the form's decision, not this rule's. `kind` says what
+ * the number is for (see PhoneKind); a wrong Omani start digit is reported as
+ * "mobilePrefix" (mobile boxes) or "omanPrefix" (call-back boxes, which also
+ * take landlines), so each box can say exactly what it accepts.
  */
-export function checkPhone(dialCode: string, raw: string): PhoneProblem | null {
+export function checkPhone(
+  dialCode: string,
+  raw: string,
+  kind: PhoneKind = "mobile",
+): PhoneProblem | null {
   if (!isKnownDialCode(dialCode)) return "unknownCode";
-  const digits = normalizePhone(dialCode, raw);
+  const digits = normalizePhone(dialCode, raw, kind);
   if (digits === "") return null;
   if (!/^\d+$/.test(digits)) return "digits";
-  const rule = phoneRule(dialCode);
+  const rule = phoneRule(dialCode, kind);
   if (digits.length < rule.min) return "tooShort";
   if (digits.length > rule.max) return "tooLong";
   if (rule.startsWith && !rule.startsWith.includes(digits[0])) {
-    return "mobilePrefix";
+    return kind === "callback" ? "omanPrefix" : "mobilePrefix";
   }
   return null;
 }
@@ -167,8 +192,12 @@ export function checkPhone(dialCode: string, raw: string): PhoneProblem | null {
  * together, e.g. "+968 91234567". No schema change: the dropdown is a UI aid.
  * Returns null for an empty number.
  */
-export function combinePhone(dialCode: string, raw: string): string | null {
-  const digits = normalizePhone(dialCode, raw);
+export function combinePhone(
+  dialCode: string,
+  raw: string,
+  kind: PhoneKind = "mobile",
+): string | null {
+  const digits = normalizePhone(dialCode, raw, kind);
   if (digits === "") return null;
   // "Other" already is the plus sign, so no space in between: "+998901234567".
   if (dialCode === OTHER_DIAL_CODE) return `${OTHER_DIAL_CODE}${digits}`;
