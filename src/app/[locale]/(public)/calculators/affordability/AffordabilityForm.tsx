@@ -7,14 +7,13 @@ import type { MortgageMode } from "@/lib/calculators/mortgage";
 import { formatOMR, formatOMRWhole } from "@/lib/money";
 import { Link } from "@/i18n/navigation";
 import { Card, CardTitle } from "@/components/ui/Card";
-import { Input, Label, Hint, FieldError } from "@/components/ui/Field";
-
-// Matches the Input min/max below — re-checked here because the browser's own
-// validation can always be bypassed (typed past it, pasted, autofill).
-const YEARS_MIN = 1;
-const YEARS_MAX = 35;
-const INCOME_MAX = 100_000; // OMR a month — far beyond any real salary
-const RATE_MAX = 30; // 30% — no real mortgage/profit rate gets near this
+import { Label, Hint } from "@/components/ui/Field";
+import { CalcField, FixFieldsNote } from "@/components/calculators/CalcField";
+import {
+  AFFORDABILITY_LIMITS,
+  affordabilityProblems,
+  noProblems,
+} from "@/lib/calculators/limits";
 
 export function AffordabilityForm() {
   const t = useTranslations("calculators.affordability");
@@ -29,24 +28,17 @@ export function AffordabilityForm() {
   const [rate, setRate] = useState(5.0);
   const [years, setYears] = useState(25);
 
-  const incomeValid =
-    Number.isFinite(income) && income >= 0 && income <= INCOME_MAX;
-  const obligationsValid =
-    Number.isFinite(obligations) &&
-    obligations >= 0 &&
-    obligations <= INCOME_MAX;
-  const rateValid = Number.isFinite(rate) && rate >= 0 && rate <= RATE_MAX;
-  const yearsValid =
-    Number.isFinite(years) && years >= YEARS_MIN && years <= YEARS_MAX;
+  // Every box is checked against the shared limits; while any is wrong the
+  // results stay blank (never an answer worked out from a swapped-in value).
+  const problems = affordabilityProblems({ income, obligations, down, rate, years });
+  const valid = noProblems(problems);
 
   const a = affordability({
-    // An out-of-range figure never reaches the math — the calculator shows
-    // zeros until the visitor enters something valid.
-    monthlyIncome: incomeValid ? income : 0,
-    monthlyObligations: obligationsValid ? obligations : 0,
-    downPayment: down,
-    annualRatePct: rateValid ? rate : 0,
-    years: yearsValid ? years : 0,
+    monthlyIncome: valid ? income : 0,
+    monthlyObligations: valid ? obligations : 0,
+    downPayment: valid ? down : 0,
+    annualRatePct: valid ? rate : 0,
+    years: valid ? years : 0,
     mode,
   });
 
@@ -61,7 +53,9 @@ export function AffordabilityForm() {
             {(["conventional", "islamic"] as const).map((value) => (
               <button
                 key={value}
+                id={`mode-${value}`}
                 type="button"
+                aria-pressed={mode === value}
                 onClick={() => setMode(value)}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 ${
                   mode === value
@@ -76,110 +70,25 @@ export function AffordabilityForm() {
           {mode === "islamic" && <Hint>{tm("islamicHint")}</Hint>}
         </div>
 
-        <div>
-          <Label htmlFor="income">{t("monthlyIncome")}</Label>
-          <Input
-            id="income"
-            type="number"
-            min={0}
-            max={INCOME_MAX}
-            value={income}
-            onChange={(e) => setIncome(Number(e.target.value))}
-            error={!incomeValid}
-            aria-describedby={!incomeValid ? "income-error" : undefined}
-          />
-          {!incomeValid && (
-            <FieldError>
-              <span id="income-error">
-                {t("incomeRangeError", { max: INCOME_MAX })}
-              </span>
-            </FieldError>
-          )}
-        </div>
-
-        <div>
-          <Label htmlFor="obligations">{t("monthlyObligations")}</Label>
-          <Input
-            id="obligations"
-            type="number"
-            min={0}
-            max={INCOME_MAX}
-            value={obligations}
-            onChange={(e) => setObligations(Number(e.target.value))}
-            error={!obligationsValid}
-            aria-describedby={
-              !obligationsValid ? "obligations-error" : undefined
-            }
-          />
-          <Hint>{t("monthlyObligationsHint")}</Hint>
-          {!obligationsValid && (
-            <FieldError>
-              <span id="obligations-error">
-                {t("incomeRangeError", { max: INCOME_MAX })}
-              </span>
-            </FieldError>
-          )}
-        </div>
-
-        <div>
-          <Label htmlFor="down">{t("downPayment")}</Label>
-          <Input
-            id="down"
-            type="number"
-            min={0}
-            value={down}
-            onChange={(e) => setDown(Number(e.target.value))}
-          />
-        </div>
-
-        <div>
-          <Label htmlFor="rate">
-            {mode === "islamic" ? tm("profitRate") : tm("interestRate")}
-          </Label>
-          <Input
-            id="rate"
-            type="number"
-            min={0}
-            max={RATE_MAX}
-            step={0.1}
-            value={rate}
-            onChange={(e) => setRate(Number(e.target.value))}
-            error={!rateValid}
-            aria-describedby={!rateValid ? "rate-error" : undefined}
-          />
-          {!rateValid && (
-            <FieldError>
-              <span id="rate-error">{tm("rateRangeError", { max: RATE_MAX })}</span>
-            </FieldError>
-          )}
-        </div>
-
-        <div>
-          <Label htmlFor="years">{tm("years")}</Label>
-          <Input
-            id="years"
-            type="number"
-            min={YEARS_MIN}
-            max={YEARS_MAX}
-            value={years}
-            onChange={(e) => setYears(Number(e.target.value))}
-            error={!yearsValid}
-            aria-describedby={!yearsValid ? "years-error" : undefined}
-          />
-          {!yearsValid && (
-            <FieldError>
-              <span id="years-error">
-                {tm("yearsRangeError", { min: YEARS_MIN, max: YEARS_MAX })}
-              </span>
-            </FieldError>
-          )}
-        </div>
+        <CalcField id="income" label={t("monthlyIncome")} value={income} onChange={setIncome}
+          limit={AFFORDABILITY_LIMITS.income} problem={problems.income} />
+        <CalcField id="obligations" label={t("monthlyObligations")} value={obligations}
+          onChange={setObligations} hint={t("monthlyObligationsHint")}
+          limit={AFFORDABILITY_LIMITS.obligations} problem={problems.obligations} />
+        <CalcField id="down" label={t("downPayment")} value={down} onChange={setDown}
+          limit={AFFORDABILITY_LIMITS.down} problem={problems.down} />
+        <CalcField id="rate" label={mode === "islamic" ? tm("profitRate") : tm("interestRate")}
+          value={rate} onChange={setRate} step={0.1}
+          limit={AFFORDABILITY_LIMITS.rate} problem={problems.rate} />
+        <CalcField id="years" label={tm("years")} value={years} onChange={setYears}
+          limit={AFFORDABILITY_LIMITS.years} problem={problems.years} />
       </Card>
 
       <Card>
         <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">
           {tc("results")}
         </h2>
+        {!valid ? <FixFieldsNote /> : (<>
         <dl className="mt-4 space-y-4">
           <div>
             <CardTitle>{t("maxPropertyPrice")}</CardTitle>
@@ -236,6 +145,7 @@ export function AffordabilityForm() {
             {t("showHomes")}
           </Link>
         )}
+        </>)}
       </Card>
     </div>
   );

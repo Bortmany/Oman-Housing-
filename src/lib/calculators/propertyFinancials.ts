@@ -6,7 +6,9 @@
 //
 // Honesty rules (house rule 1):
 // - every figure worked out here is AI_ESTIMATED, confidence capped at
-//   DERIVED_CONFIDENCE_CAP — never VERIFIED or OFFICIAL_STAT;
+//   DERIVED_CONFIDENCE_CAP — never VERIFIED or OFFICIAL_STAT. The two
+//   exceptions are a listing's own figure restated: the rent per month and
+//   the asking price per sqm keep that listing's label;
 // - anything worked out from a sample input is sample — and that includes
 //   the home itself: a figure built from a sample home's (invented) floor
 //   area is sample even when the area's market figure is real;
@@ -52,7 +54,13 @@ export type FigureBasis = "STORED" | "THIS_PROPERTY" | "AREA_AVERAGE";
 export type PropertyFinancials = {
   estimatedValue: Figure | null;
   estimatedValueBasis: FigureBasis | null;
+  /** The estimated value per sqm (THIS_PROPERTY) or the area's average price per sqm (AREA_AVERAGE). */
   pricePerSqm: Figure | null;
+  pricePerSqmBasis: Exclude<FigureBasis, "STORED"> | null;
+  /** The live SALE listing's asking price divided by this home's floor area. */
+  askingPricePerSqm: Figure | null;
+  /** The asking price that figure was worked out from (null when none). */
+  askingPrice: number | null;
   /** Real asking rent from an ACTIVE rent listing, always per month. */
   listedRent: Figure | null;
   /** The advertised yearly amount when the listing was yearly (converted to per month above); else null. */
@@ -98,6 +106,13 @@ export type PropertyFinancialsInput = {
     isSample: boolean;
     periodStart: Date;
   } | null;
+  /** The property's live sale listing, if any (its asking price). */
+  saleListing?: {
+    price: number;
+    provenance: DataProvenance;
+    confidence: number;
+    isSample: boolean;
+  } | null;
   /** The property's live rent listing, if any. */
   rentListing: {
     price: number;
@@ -113,6 +128,9 @@ export const EMPTY_FINANCIALS: PropertyFinancials = {
   estimatedValue: null,
   estimatedValueBasis: null,
   pricePerSqm: null,
+  pricePerSqmBasis: null,
+  askingPricePerSqm: null,
+  askingPrice: null,
   listedRent: null,
   listedRentAnnual: null,
   expectedRent: null,
@@ -189,8 +207,28 @@ export function workOutPropertyFinancials(
   }
 
   // --- Price per sqm ---
+  // Two different figures, never mixed up: what the seller ASKS per sqm (the
+  // live sale listing's price / floor area — the same listing figure, just
+  // divided, so it keeps the listing's own label, like the per-month rent
+  // below), and the ESTIMATED value per sqm (or the area's average).
+  let askingPricePerSqm: Figure | null = null;
+  const askingPrice =
+    input.saleListing && input.saleListing.price > 0 ? input.saleListing.price : null;
+  if (input.saleListing && askingPrice != null && area != null) {
+    askingPricePerSqm = {
+      value: askingPrice / area,
+      provenance: input.saleListing.provenance,
+      confidence: input.saleListing.confidence,
+      sourceNote: null,
+      // The floor area is the home's own: a sample home makes it sample.
+      isSample: anySample([input.saleListing, home]),
+    };
+  }
+
   let pricePerSqm: Figure | null = null;
+  let pricePerSqmBasis: Exclude<FigureBasis, "STORED"> | null = null;
   if (estimatedValue && estimatedValueBasis !== "AREA_AVERAGE" && area != null) {
+    pricePerSqmBasis = "THIS_PROPERTY";
     pricePerSqm = {
       ...estimatedValue,
       value: estimatedValue.value / area,
@@ -198,6 +236,7 @@ export function workOutPropertyFinancials(
       confidence: derivedConfidence(estimatedValue.confidence),
     };
   } else if (comp?.avgPricePerSqm != null && comp.avgPricePerSqm > 0) {
+    pricePerSqmBasis = "AREA_AVERAGE";
     pricePerSqm = {
       value: comp.avgPricePerSqm,
       provenance: "AI_ESTIMATED",
@@ -300,6 +339,9 @@ export function workOutPropertyFinancials(
     estimatedValue,
     estimatedValueBasis,
     pricePerSqm,
+    pricePerSqmBasis,
+    askingPricePerSqm,
+    askingPrice: askingPricePerSqm ? askingPrice : null,
     listedRent,
     listedRentAnnual,
     expectedRent,

@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { Input, Label, FieldError } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
-import { safePath } from "@/lib/safePath";
+import { signInReturnPath } from "@/lib/adminGate";
 import { landingForRole } from "@/lib/landing";
 import { Turnstile } from "@/components/ui/Turnstile";
 
@@ -16,8 +16,9 @@ export function LoginForm() {
   const tc = useTranslations("contact");
   const router = useRouter();
   const searchParams = useSearchParams();
-  // Arrived from a specific page: go back there. Otherwise land by role (after sign-in).
-  const requestedUrl = searchParams.get("callbackUrl");
+  // Arrived from a specific page: go back there (same-site paths only; the
+  // router adds the current language). Otherwise land by role (after sign-in).
+  const requestedUrl = signInReturnPath(searchParams.get("callbackUrl"));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // Bumped after every failed attempt so the (dormant) CAPTCHA widget hands
@@ -46,7 +47,7 @@ export function LoginForm() {
     } else {
       let target: string;
       if (requestedUrl) {
-        target = safePath(requestedUrl, "/account");
+        target = requestedUrl;
       } else {
         const session = await getSession(); // the new session, to read the role
         target = landingForRole(session?.user?.role);

@@ -5,7 +5,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { rentalYield } from "@/lib/calculators/rentalYield";
 import { formatOMR, formatPercent } from "@/lib/money";
 import { Card, CardTitle } from "@/components/ui/Card";
-import { Input, Label, Hint } from "@/components/ui/Field";
+import { CalcField, FixFieldsNote } from "@/components/calculators/CalcField";
+import {
+  RENTAL_YIELD_LIMITS,
+  noProblems,
+  rentalYieldProblems,
+} from "@/lib/calculators/limits";
 
 export function RentalYieldForm() {
   const t = useTranslations("calculators.rentalYield");
@@ -16,6 +21,11 @@ export function RentalYieldForm() {
   const [rent, setRent] = useState(550);
   const [expenses, setExpenses] = useState(800);
 
+  // Every box is checked against the shared limits; while any is wrong the
+  // results stay blank (a negative rent or price has no honest yield).
+  const problems = rentalYieldProblems({ price, rent, expenses });
+  const valid = noProblems(problems);
+
   const r = rentalYield({
     purchasePrice: price,
     monthlyRent: rent,
@@ -25,43 +35,20 @@ export function RentalYieldForm() {
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <Card className="space-y-4">
-        <div>
-          <Label htmlFor="price">{t("purchasePrice")}</Label>
-          <Input
-            id="price"
-            type="number"
-            min={0}
-            value={price}
-            onChange={(e) => setPrice(Number(e.target.value))}
-          />
-        </div>
-        <div>
-          <Label htmlFor="rent">{t("monthlyRent")}</Label>
-          <Input
-            id="rent"
-            type="number"
-            min={0}
-            value={rent}
-            onChange={(e) => setRent(Number(e.target.value))}
-          />
-        </div>
-        <div>
-          <Label htmlFor="expenses">{t("annualExpenses")}</Label>
-          <Input
-            id="expenses"
-            type="number"
-            min={0}
-            value={expenses}
-            onChange={(e) => setExpenses(Number(e.target.value))}
-          />
-          <Hint>{t("annualExpensesHint")}</Hint>
-        </div>
+        <CalcField id="price" label={t("purchasePrice")} value={price} onChange={setPrice}
+          limit={RENTAL_YIELD_LIMITS.price} problem={problems.price} />
+        <CalcField id="rent" label={t("monthlyRent")} value={rent} onChange={setRent}
+          limit={RENTAL_YIELD_LIMITS.rent} problem={problems.rent} />
+        <CalcField id="expenses" label={t("annualExpenses")} value={expenses} onChange={setExpenses}
+          hint={t("annualExpensesHint")}
+          limit={RENTAL_YIELD_LIMITS.expenses} problem={problems.expenses} />
       </Card>
 
       <Card>
         <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">
           {tc("results")}
         </h2>
+        {!valid ? <FixFieldsNote /> : (
         <dl className="mt-4 space-y-4">
           <div>
             <CardTitle>{t("grossYield")}</CardTitle>
@@ -86,6 +73,7 @@ export function RentalYieldForm() {
             </div>
           </div>
         </dl>
+        )}
       </Card>
     </div>
   );

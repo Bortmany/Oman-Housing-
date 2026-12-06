@@ -3,6 +3,15 @@ import { rentalYield } from "./rentalYield";
 import { mortgage } from "./mortgage";
 import { roi } from "./roi";
 import { investmentScore } from "./investmentScore";
+import {
+  CALC_LIMITS,
+  affordabilityProblems,
+  mortgageProblems,
+  noProblems,
+  rentalYieldProblems,
+  roiProblems,
+  withinLimit,
+} from "./limits";
 import { affordability, DBR_CAP } from "./affordability";
 import {
   listingAverages,
@@ -704,6 +713,81 @@ function derivedFigures(f: ReturnType<typeof workOutPropertyFinancials>): Figure
   expectTrue("listingAverages.deterministicAndPure",
     JSON.stringify(listingAverages(inp)) === JSON.stringify(listingAverages(inp)) && JSON.stringify(inp) === before);
 }
+
+// Price per sqm comes from the ASKING price when there is a live sale listing
+// (the tester's case: OMR 125,500 for 110 sqm = 1,140.909, not the estimate's
+// 1,142.857), and keeps the listing's own label; the estimate per sqm stays a
+// separate, separately labelled figure.
+{
+  const f = workOutPropertyFinancials(input({
+    floorAreaSqm: 110,
+    valuation: { valueMid: 125_714.27, provenance: "AI_ESTIMATED", confidence: 0.4, assumptions: null, isSample: false },
+    saleListing: { price: 125_500, provenance: "USER_SUBMITTED", confidence: 0.6, isSample: false },
+  }));
+  expectClose("financials.askingPricePerSqm", f.askingPricePerSqm!.value, 1_140.909, 0.001);
+  expectTrue("financials.askingPricePerSqm.keepsListingLabel", f.askingPricePerSqm!.provenance === "USER_SUBMITTED");
+  expectTrue("financials.askingPrice", f.askingPrice === 125_500);
+  expectClose("financials.estimatePerSqmSeparate", f.pricePerSqm!.value, 125_714.27 / 110, 0.01);
+  expectTrue("financials.estimatePerSqmBasis", f.pricePerSqmBasis === "THIS_PROPERTY");
+  const sampleHome = workOutPropertyFinancials(input({
+    floorAreaSqm: 110, propertyIsSample: true,
+    saleListing: { price: 125_500, provenance: "USER_SUBMITTED", confidence: 0.6, isSample: false },
+  }));
+  expectTrue("financials.askingPricePerSqm.sampleHomeIsSample", sampleHome.askingPricePerSqm!.isSample === true);
+  const noArea = workOutPropertyFinancials(input({
+    saleListing: { price: 125_500, provenance: "USER_SUBMITTED", confidence: 0.6, isSample: false },
+  }));
+  expectTrue("financials.askingPricePerSqm.noAreaNoFigure", noArea.askingPricePerSqm === null);
+  expectTrue("financials.areaAverageBasis", noArea.pricePerSqmBasis === "AREA_AVERAGE");
+}
+
+// ---------- Calculator input limits (src/lib/calculators/limits.ts) ----------
+// Every box is checked; any problem blanks the results in the form.
+{
+  const ok = { price: 150_000, down: 30_000, rate: 5, years: 25 };
+  expectTrue("limits.mortgage.defaultsValid", noProblems(mortgageProblems(ok)));
+  // The tester's case: 99% must be refused, never swapped for 0.
+  expectTrue("limits.mortgage.rate99Refused", mortgageProblems({ ...ok, rate: 99 }).rate === "range");
+  // A genuine 0% rate is allowed, and the maths still works with it.
+  expectTrue("limits.mortgage.rate0Allowed", noProblems(mortgageProblems({ ...ok, rate: 0 })));
+  expectClose("limits.mortgage.rate0Payment",
+    mortgage({ propertyPrice: 150_000, downPayment: 30_000, annualRatePct: 0, years: 25, mode: "conventional" }).monthlyPayment,
+    120_000 / 300);
+  expectTrue("limits.mortgage.negativePrice", mortgageProblems({ ...ok, price: -100_000 }).price === "range");
+  expectTrue("limits.mortgage.emptyBox", mortgageProblems({ ...ok, price: Number.NaN }).price === "range");
+  expectTrue("limits.mortgage.years0", mortgageProblems({ ...ok, years: 0 }).years === "range");
+  expectTrue("limits.mortgage.downOverPrice", mortgageProblems({ ...ok, down: 200_000 }).down === "downOverPrice");
+  expectTrue("limits.mortgage.onlyBadBoxFlagged",
+    JSON.stringify(Object.keys(mortgageProblems({ ...ok, rate: 99 }))) === JSON.stringify(["rate"]));
+}
+{
+  const ok = { price: 100_000, down: 20_000, rent: 550, expenses: 80, mortgagePmt: 465, growth: 2, years: 10 };
+  expectTrue("limits.roi.defaultsValid", noProblems(roiProblems(ok)));
+  expectTrue("limits.roi.growth9999", roiProblems({ ...ok, growth: 9999 }).growth === "range");
+  expectTrue("limits.roi.negativeGrowthAllowed", noProblems(roiProblems({ ...ok, growth: -5 })));
+  expectTrue("limits.roi.negativePrice", roiProblems({ ...ok, price: -100_000 }).price === "range");
+  expectTrue("limits.roi.negativeExpenses", roiProblems({ ...ok, expenses: -1_000 }).expenses === "range");
+  expectTrue("limits.roi.negativeRent", roiProblems({ ...ok, rent: -1 }).rent === "range");
+  expectTrue("limits.roi.cashPurchaseAllowed", noProblems(roiProblems({ ...ok, down: 100_000, mortgagePmt: 0 })));
+  expectTrue("limits.roi.downOverPrice", roiProblems({ ...ok, down: 100_001 }).down === "downOverPrice");
+}
+{
+  const ok = { price: 100_000, rent: 550, expenses: 800 };
+  expectTrue("limits.yield.defaultsValid", noProblems(rentalYieldProblems(ok)));
+  expectTrue("limits.yield.negativeRent", rentalYieldProblems({ ...ok, rent: -550 }).rent === "range");
+  expectTrue("limits.yield.negativePrice", rentalYieldProblems({ ...ok, price: -100_000 }).price === "range");
+  expectTrue("limits.yield.zeroPrice", rentalYieldProblems({ ...ok, price: 0 }).price === "range");
+}
+{
+  const ok = { income: 1_500, obligations: 200, down: 20_000, rate: 5, years: 25 };
+  expectTrue("limits.afford.defaultsValid", noProblems(affordabilityProblems(ok)));
+  expectTrue("limits.afford.negativeDown", affordabilityProblems({ ...ok, down: -1 }).down === "range");
+  expectTrue("limits.afford.rate31", affordabilityProblems({ ...ok, rate: 31 }).rate === "range");
+}
+// Both ends of a limit are allowed; Infinity never is.
+expectTrue("limits.edgesIncluded",
+  withinLimit(CALC_LIMITS.ratePct.min, CALC_LIMITS.ratePct) && withinLimit(CALC_LIMITS.ratePct.max, CALC_LIMITS.ratePct));
+expectTrue("limits.infinityRefused", !withinLimit(Number.POSITIVE_INFINITY, CALC_LIMITS.price));
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed`);

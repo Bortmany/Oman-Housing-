@@ -44,6 +44,21 @@ body {
   color-scheme: dark;
 }
 
+/* The header's theme button draws all three labels (Light / Dark / System)
+   and shows only the setting written on <html data-theme> by the pre-paint
+   script — so it is right from the first paint, before React loads. With no
+   attribute (scripts off, storage blocked) the page is light, and so is the
+   label. See THEME_ATTR in src/components/theme/theme.ts. */
+.theme-label {
+  display: none;
+}
+html:not([data-theme]) .theme-label[data-theme-label="light"],
+html[data-theme="light"] .theme-label[data-theme-label="light"],
+html[data-theme="dark"] .theme-label[data-theme-label="dark"],
+html[data-theme="system"] .theme-label[data-theme-label="system"] {
+  display: inline-flex;
+}
+
 /* Arabic-first font stack when the page is RTL */
 [dir="rtl"] body {
   font-family: var(--font-arabic), var(--font-inter), ui-sans-serif, system-ui,

@@ -8,9 +8,12 @@
 // is nothing left to leak. Imported directly (no next/* deps) so it runs under
 // `tsx` like the other unit tests.
 import {
+  callbackPath,
   gateDecision,
   localeFromPath,
+  ownListingPage,
   protectedSegment,
+  signInReturnPath,
 } from "./adminGate";
 
 let failures = 0;
@@ -81,9 +84,55 @@ expectEqual("agency page: admin blocked", gateDecision("/en/agency/enquiries", "
 expectEqual("agency page: agency allowed", gateDecision("/en/agency/enquiries", "AGENCY").action, "allow");
 
 // Public pages are never gated.
-for (const publicPath of ["/en", "/ar", "/en/market", "/en/properties", "/en/login", "/en/list-with-us"]) {
+for (const publicPath of ["/en", "/ar", "/en/market", "/en/properties", "/en/login", "/en/list-with-us", "/en/no-access"]) {
   expectEqual(`public allowed: ${publicPath}`, gateDecision(publicPath, null).action, "allow");
   expectEqual(`public segment null: ${publicPath}`, protectedSegment(publicPath), null);
+}
+
+// Signed out → sign in, then straight back to the page asked for (locale
+// taken off; the sign-in page puts the current one back).
+{
+  const d = gateDecision("/en/favorites", null);
+  expectEqual("favorites signed out: redirect", d.action, "redirect");
+  expectEqual("favorites signed out: to sign-in", d.action === "redirect" && d.reason, "signIn");
+  expectEqual("favorites signed out: comes back", d.action === "redirect" && d.callbackUrl, "/favorites");
+  const q = gateDecision("/ar/account/listings", null, "?submitted=1");
+  expectEqual("query kept + Arabic locale", q.action === "redirect" && `${q.locale} ${q.callbackUrl}`, "ar /account/listings?submitted=1");
+  const admin = gateDecision("/en/admin/review", null);
+  expectEqual("admin signed out: comes back", admin.action === "redirect" && admin.callbackUrl, "/admin/review");
+}
+// Signed in with the wrong role → the "no access" page, never sign-in again.
+expectEqual("user on admin: noAccess", (() => { const d = gateDecision("/en/admin", "USER"); return d.action === "redirect" && d.reason; })(), "noAccess");
+expectEqual("user on agency: noAccess", (() => { const d = gateDecision("/ar/agency", "USER"); return d.action === "redirect" && d.reason; })(), "noAccess");
+// Any signed-in account may open its own account pages.
+for (const role of ["USER", "AGENCY", "ADMIN"]) {
+  expectEqual(`favorites allowed for ${role}`, gateDecision("/en/favorites", role).action, "allow");
+}
+expectEqual("account segment", protectedSegment("/en/account/listings/abc"), "signedIn");
+expectEqual("callbackPath bare", callbackPath("/favorites"), "/favorites");
+expectEqual("callbackPath locale root", callbackPath("/en"), "/");
+
+// After sign-in: same-site paths only, never the sign-in page, locale removed.
+expectEqual("return: plain path", signInReturnPath("/favorites"), "/favorites");
+expectEqual("return: strips locale", signInReturnPath("/ar/favorites?x=1"), "/favorites?x=1");
+expectEqual("return: other host refused", signInReturnPath("https://evil.example/x"), null);
+expectEqual("return: protocol-relative refused", signInReturnPath("//evil.example"), null);
+expectEqual("return: backslash trick refused", signInReturnPath("/\\evil.example"), null);
+expectEqual("return: login loop refused", signInReturnPath("/en/login"), null);
+expectEqual("return: empty", signInReturnPath(""), null);
+
+// "My listing" pages the proxy checks ownership for (a real 404 otherwise).
+expectEqual("ownListing: owner", JSON.stringify(ownListingPage("/en/account/listings/abc123")), JSON.stringify({ kind: "owner", id: "abc123", locale: "en", missing: false }));
+expectEqual("ownListing: agency ar", JSON.stringify(ownListingPage("/ar/agency/listings/xyz")), JSON.stringify({ kind: "agency", id: "xyz", locale: "ar", missing: false }));
+expectEqual("ownListing: over-long id is missing", ownListingPage("/en/agency/listings/" + "a".repeat(65))?.missing, true);
+expectEqual("ownListing: 64-char id is looked up", ownListingPage("/en/account/listings/" + "a".repeat(64))?.missing, false);
+expectEqual("ownListing: new is a page", ownListingPage("/en/account/listings/new"), null);
+expectEqual("ownListing: verify-phone is a page", ownListingPage("/en/account/listings/verify-phone"), null);
+expectEqual("ownListing: list page", ownListingPage("/en/agency/listings"), null);
+expectEqual("ownListing: public property", ownListingPage("/en/properties/abc"), null);
+
+for (const bad of ["/..//evil.example", "/.//evil.example", "/x/..//evil.example", "/%2e%2e//evil.example", "/en/..//evil.example"]) {
+  expectEqual(`return: dot-segment trick refused ${bad}`, signInReturnPath(bad), null);
 }
 
 if (failures > 0) {

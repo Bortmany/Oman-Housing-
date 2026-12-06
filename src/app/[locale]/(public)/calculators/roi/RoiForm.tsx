@@ -5,13 +5,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { roi } from "@/lib/calculators/roi";
 import { formatOMR, formatOMRWhole, formatPercent } from "@/lib/money";
 import { Card, CardTitle } from "@/components/ui/Card";
-import { Input, Label, Hint, FieldError } from "@/components/ui/Field";
+import { CalcField, FixFieldsNote } from "@/components/calculators/CalcField";
+import { ROI_LIMITS, noProblems, roiProblems } from "@/lib/calculators/limits";
 import { TrendChart } from "@/components/charts/TrendChart";
-
-// Matches the Input's min/max below — re-checked here because the browser's
-// HTML validation can always be bypassed (typed past it, pasted, autofill).
-const HORIZON_MIN = 1;
-const HORIZON_MAX = 30;
 
 export function RoiForm() {
   const t = useTranslations("calculators.roi");
@@ -26,8 +22,10 @@ export function RoiForm() {
   const [growth, setGrowth] = useState(2);
   const [years, setYears] = useState(10);
 
-  const yearsValid =
-    Number.isFinite(years) && years >= HORIZON_MIN && years <= HORIZON_MAX;
+  // Every box is checked against the shared limits; while any is wrong the
+  // results stay blank (never an answer worked out from an impossible value).
+  const problems = roiProblems({ price, down, rent, expenses, mortgagePmt, growth, years });
+  const valid = noProblems(problems);
 
   const r = roi({
     purchasePrice: price,
@@ -36,9 +34,7 @@ export function RoiForm() {
     monthlyExpenses: expenses,
     monthlyMortgage: mortgagePmt,
     annualAppreciationPct: growth,
-    // An out-of-range horizon never reaches the projection loop — the
-    // calculator just shows zeros until the visitor enters a valid term.
-    horizonYears: yearsValid ? years : 0,
+    horizonYears: valid ? years : 0,
   });
 
   const chartData = r.yearly.map((y) => ({
@@ -49,62 +45,27 @@ export function RoiForm() {
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <Card className="space-y-4">
-        <div>
-          <Label htmlFor="price">{t("purchasePrice")}</Label>
-          <Input id="price" type="number" min={0} value={price}
-            onChange={(e) => setPrice(Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="down">{t("downPayment")}</Label>
-          <Input id="down" type="number" min={0} value={down}
-            onChange={(e) => setDown(Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="rent">{t("monthlyRent")}</Label>
-          <Input id="rent" type="number" min={0} value={rent}
-            onChange={(e) => setRent(Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="expenses">{t("monthlyExpenses")}</Label>
-          <Input id="expenses" type="number" min={0} value={expenses}
-            onChange={(e) => setExpenses(Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="mortgagePmt">{t("monthlyMortgage")}</Label>
-          <Input id="mortgagePmt" type="number" min={0} value={mortgagePmt}
-            onChange={(e) => setMortgagePmt(Number(e.target.value))} />
-          <Hint>{t("monthlyMortgageHint")}</Hint>
-        </div>
-        <div>
-          <Label htmlFor="growth">{t("appreciation")}</Label>
-          <Input id="growth" type="number" step={0.5} value={growth}
-            onChange={(e) => setGrowth(Number(e.target.value))} />
-          <Hint>{t("appreciationHint")}</Hint>
-        </div>
-        <div>
-          <Label htmlFor="years">{t("horizon")}</Label>
-          <Input
-            id="years"
-            type="number"
-            min={HORIZON_MIN}
-            max={HORIZON_MAX}
-            value={years}
-            onChange={(e) => setYears(Number(e.target.value))}
-            error={!yearsValid}
-            aria-describedby={!yearsValid ? "years-error" : undefined}
-          />
-          {!yearsValid && (
-            <FieldError>
-              <span id="years-error">
-                {t("horizonRangeError", { min: HORIZON_MIN, max: HORIZON_MAX })}
-              </span>
-            </FieldError>
-          )}
-        </div>
+        <CalcField id="price" label={t("purchasePrice")} value={price} onChange={setPrice}
+          limit={ROI_LIMITS.price} problem={problems.price} />
+        <CalcField id="down" label={t("downPayment")} value={down} onChange={setDown}
+          limit={ROI_LIMITS.down} problem={problems.down} />
+        <CalcField id="rent" label={t("monthlyRent")} value={rent} onChange={setRent}
+          limit={ROI_LIMITS.rent} problem={problems.rent} />
+        <CalcField id="expenses" label={t("monthlyExpenses")} value={expenses} onChange={setExpenses}
+          limit={ROI_LIMITS.expenses} problem={problems.expenses} />
+        <CalcField id="mortgagePmt" label={t("monthlyMortgage")} value={mortgagePmt}
+          onChange={setMortgagePmt} hint={t("monthlyMortgageHint")}
+          limit={ROI_LIMITS.mortgagePmt} problem={problems.mortgagePmt} />
+        <CalcField id="growth" label={t("appreciation")} value={growth} onChange={setGrowth}
+          step={0.5} hint={t("appreciationHint")}
+          limit={ROI_LIMITS.growth} problem={problems.growth} />
+        <CalcField id="years" label={t("horizon")} value={years} onChange={setYears}
+          limit={ROI_LIMITS.years} problem={problems.years} />
       </Card>
 
       <Card>
         <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">{tc("results")}</h2>
+        {!valid ? <FixFieldsNote /> : (<>
         <dl className="mt-4 space-y-4">
           <div>
             <CardTitle>{t("monthlyCashFlow")}</CardTitle>
@@ -156,6 +117,7 @@ export function RoiForm() {
             </div>
           </div>
         )}
+        </>)}
       </Card>
     </div>
   );

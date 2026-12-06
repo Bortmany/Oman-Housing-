@@ -44,6 +44,7 @@ export async function propertyFinancials(
   // valuation of a sample home is sample whatever its own flag says.
   const valuation = preferRealValuation(valuations);
   const rentListing = listings.find((l) => l.listingType === "RENT") ?? null;
+  const saleListing = listings.find((l) => l.listingType === "SALE") ?? null;
 
   return workOutPropertyFinancials({
     floorAreaSqm: decimalToNumber(property.areaSqm),
@@ -65,6 +66,14 @@ export async function propertyFinancials(
           confidence: comp.confidence,
           isSample: comp.isSample,
           periodStart: comp.periodStart,
+        }
+      : null,
+    saleListing: saleListing
+      ? {
+          price: decimalToNumber(saleListing.price)!,
+          provenance: saleListing.provenance,
+          confidence: saleListing.confidence,
+          isSample: saleListing.isSample, // already resolved (sample home ⇒ sample)
         }
       : null,
     rentListing: rentListing

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
 import { redirect } from "@/i18n/navigation";
+import { NoBackCache } from "@/components/layout/NoBackCache";
 
 // Everything in this group requires the ADMIN role.
 // Signed-in areas are never offered to search engines (robots.txt also asks
@@ -14,6 +15,14 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const [session, locale] = await Promise.all([auth(), getLocale()]);
-  if (session?.user.role !== "ADMIN") redirect({ href: "/login", locale });
-  return <>{children}</>;
+  // Signed out = sign in; signed in as another kind of account = a clear
+  // "no access" page (src/proxy.ts does the same before anything renders).
+  if (!session) redirect({ href: "/login", locale });
+  else if (session.user.role !== "ADMIN") redirect({ href: "/no-access", locale });
+  return (
+    <>
+      <NoBackCache />
+      {children}
+    </>
+  );
 }

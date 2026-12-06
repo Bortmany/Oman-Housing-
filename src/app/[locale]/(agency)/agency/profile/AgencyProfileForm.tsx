@@ -59,7 +59,10 @@ export function AgencyProfileForm({ defaults }: { defaults: AgencyProfileDefault
               defaultValue={typedOr(typed, "nameAr", defaults.nameAr ?? "")} />
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* Two columns, not three: the phone box shares its width with the
+            country-code dropdown, and a third of this card left the number
+            cut off on laptops ("2412 3…"). The phone wraps to its own row. */}
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="licenseNo">{t("signup.licenseNo")}</Label>
             <Input id="licenseNo" name="licenseNo" maxLength={60}

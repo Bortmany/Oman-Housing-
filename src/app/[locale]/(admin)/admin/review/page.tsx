@@ -6,6 +6,13 @@ import { Card } from "@/components/ui/Card";
 import { ProvenanceBadge } from "@/components/provenance/ProvenanceBadge";
 import { Link } from "@/i18n/navigation";
 import { enforceAdminPage } from "@/lib/require-admin";
+import {
+  countReviewQueue,
+  REVIEW_PAGE_SIZE,
+  reviewListingWhere,
+  reviewPropertyWhere,
+  reviewStatWhere,
+} from "@/lib/db/reviewQueue";
 import { isAgencyUploadNote } from "@/lib/csv/agencyUpload";
 import { canMarkVerified, isOwnersFirstListing, REVIEW_NOTE_MAX } from "@/lib/listings/rules";
 import {
@@ -32,35 +39,41 @@ export default async function AdminReviewPage() {
     getLocale(),
   ]);
 
-  const [pendingListings, unverifiedProps, unverifiedStats] = await Promise.all([
+  // Each list is capped at REVIEW_PAGE_SIZE rows; the headings show the true
+  // totals (counted with the same rules as the dashboard tile).
+  const listingInclude = {
+    property: { include: { neighborhood: true } },
+    agency: { select: { nameEn: true, nameAr: true } },
+    createdBy: { select: { name: true, email: true, phone: true, phoneVerifiedAt: true } },
+  } as const;
+  const [agencyPending, ownerPending, unverifiedProps, unverifiedStats, counts] = await Promise.all([
     prisma.listing.findMany({
-      where: { status: "PENDING_REVIEW" },
-      include: {
-        property: { include: { neighborhood: true } },
-        agency: { select: { nameEn: true, nameAr: true } },
-        createdBy: { select: { name: true, email: true, phone: true, phoneVerifiedAt: true } },
-      },
+      where: { ...reviewListingWhere, agencyId: { not: null } },
+      include: listingInclude,
       orderBy: { createdAt: "asc" },
-      take: 100,
+      take: REVIEW_PAGE_SIZE,
+    }),
+    prisma.listing.findMany({
+      where: { ...reviewListingWhere, agencyId: null },
+      include: listingInclude,
+      orderBy: { createdAt: "asc" },
+      take: REVIEW_PAGE_SIZE,
     }),
     prisma.property.findMany({
-      where: {
-        provenance: "USER_SUBMITTED",
-        verifiedAt: null,
-        // A property whose only listings are unfinished drafts is not in the queue.
-        OR: [{ listings: { none: {} } }, { listings: { some: { status: { not: "DRAFT" } } } }],
-      },
+      where: reviewPropertyWhere,
       include: { neighborhood: true, listings: { select: { agencyId: true } } },
       orderBy: { createdAt: "asc" },
-      take: 100,
+      take: REVIEW_PAGE_SIZE,
     }),
     prisma.marketStat.findMany({
-      where: { provenance: "USER_SUBMITTED", verifiedAt: null },
+      where: reviewStatWhere,
       include: { neighborhood: true, city: true, governorate: true },
       orderBy: { periodStart: "desc" },
-      take: 100,
+      take: REVIEW_PAGE_SIZE,
     }),
+    countReviewQueue(),
   ]);
+  const pendingListings = [...agencyPending, ...ownerPending];
 
   // Photos for the pending listings' properties, and which owners have never
   // had a listing published (the "Owner's first listing" flag is worked out,
@@ -84,7 +97,136 @@ export default async function AdminReviewPage() {
   ]);
   const publishedCount = new Map(publishedByOwner.map((r) => [r.createdById, r._count._all]));
 
-  const total = pendingListings.length + unverifiedProps.length + unverifiedStats.length;
+  const total = counts.total;
+
+  /** "(378)" after a heading, plus "showing the first 100 of 378" when cut. */
+  const countNote = (shown: number, all: number) =>
+    shown < all ? (
+      <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
+        {t("review.showingSome", { shown, total: all })}
+      </p>
+    ) : null;
+
+  // One card per listing awaiting publish. Agency and private-owner listings
+  // are shown as two separate lists, each headed for what it holds.
+  const listingCard = (l: (typeof pendingListings)[number]) => {
+    const isOwner = !l.agencyId;
+    const first = isOwner && isOwnersFirstListing(publishedCount.get(l.createdById) ?? 0);
+    const edited = l.publishedAt != null;
+    const photos = images.filter((i) => i.propertyId === l.propertyId);
+    return (
+      <li key={l.id}>
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {isOwner && (
+              <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                {tr("ownerListing")}
+              </span>
+            )}
+            {first && (
+              <span title={tr("firstTip")} className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                ⚑ {tr("ownerFirst")}
+              </span>
+            )}
+            {edited && (
+              <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                {tr("editOfReviewed")}
+              </span>
+            )}
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="min-w-0 space-y-2">
+              <p className="font-medium text-stone-900 dark:text-stone-100">
+                {localName(locale, l.property.titleEn, l.property.titleAr)}
+              </p>
+              <p className="text-sm text-stone-500 dark:text-stone-400">
+                {l.listingType === "SALE" ? tp("sale") : tp("rent")} ·{" "}
+                {formatOMRWhole(decimalToNumber(l.price)!, locale)} ·{" "}
+                {te(`propertyType.${l.property.type}`)} ·{" "}
+                {localName(locale, l.property.neighborhood.nameEn, l.property.neighborhood.nameAr)}
+                {l.agency && (
+                  <span className="ms-2">
+                    · {localName(locale, l.agency.nameEn, l.agency.nameAr)}
+                  </span>
+                )}
+              </p>
+              <div className="rounded-lg bg-stone-50 p-3 text-sm dark:bg-stone-800">
+                <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{tr("seller")}</p>
+                <p className="text-stone-900 dark:text-stone-100">{l.createdBy.name ?? l.createdBy.email}</p>
+                <p className="break-all text-stone-600 dark:text-stone-300" dir="ltr">{l.createdBy.email}</p>
+                {l.createdBy.phone && (
+                  <p className="text-stone-600 dark:text-stone-300">
+                    <bdi dir="ltr">{l.createdBy.phone}</bdi>
+                    {isOwner && l.createdBy.phoneVerifiedAt && (
+                      <span title={tr("phoneTip")} className="ms-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        {tr("phoneVerified")}
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+              {(l.property.descriptionEn || l.property.descriptionAr) && (
+                <details className="text-sm text-stone-600 dark:text-stone-300">
+                  <summary className="cursor-pointer text-teal-800 dark:text-teal-300">
+                    {(l.property.descriptionEn ?? l.property.descriptionAr ?? "").slice(0, 80)}…
+                  </summary>
+                  {l.property.descriptionEn && <p className="mt-2 whitespace-pre-line" dir="ltr">{l.property.descriptionEn}</p>}
+                  {l.property.descriptionAr && <p className="mt-2 whitespace-pre-line" dir="rtl">{l.property.descriptionAr}</p>}
+                </details>
+              )}
+            </div>
+
+            <div className="min-w-0 space-y-3">
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{tr("photos")}</p>
+              {photos.length === 0 ? (
+                <p className="text-sm text-stone-500 dark:text-stone-400">
+                  {tr("noPhotos")} {isOwner && tr("noPhotosLeft")}
+                </p>
+              ) : (
+                <ul className="grid grid-cols-3 gap-2">
+                  {photos.map((img) => (
+                    <li key={img.id} className="min-w-0">
+                      <a href={`/api/images/${img.storagePath}`} target="_blank" rel="noopener noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`/api/images/${img.storagePath}`} alt={img.altEn ?? ""} className="aspect-square w-full rounded-lg object-cover ring-1 ring-stone-200 dark:ring-stone-700" />
+                      </a>
+                      <form action={removeReviewPhoto}>
+                        <input type="hidden" name="id" value={img.id} />
+                        <button className="mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950">
+                          {tr("removePhoto")}
+                        </button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <form action={approveListing}>
+                <input type="hidden" name="id" value={l.id} />
+                <button className="min-h-11 w-full rounded-lg bg-teal-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 active:bg-teal-900">
+                  {t("review.publish")}
+                </button>
+              </form>
+              <form action={rejectListing} className="space-y-2 border-t border-stone-200 pt-3 dark:border-stone-800">
+                <input type="hidden" name="id" value={l.id} />
+                <label htmlFor={`note-${l.id}`} className="block text-xs font-medium text-stone-600 dark:text-stone-300">{tr("rejectReason")}</label>
+                <textarea id={`note-${l.id}`} name="note" rows={2} maxLength={REVIEW_NOTE_MAX}
+                  className="block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-teal-700 dark:bg-stone-900 dark:text-stone-100 dark:ring-stone-700" />
+                <button className="min-h-11 w-full rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 ring-1 ring-stone-300 hover:bg-stone-100 active:bg-stone-200 dark:bg-stone-900 dark:text-rose-400 dark:ring-stone-700 dark:hover:bg-stone-800">
+                  {t("review.reject")}
+                </button>
+              </form>
+            </div>
+          </div>
+        </Card>
+      </li>
+    );
+  };
+  const pendingSections = [
+    { key: "agency", heading: t("review.pendingAgencyListings"), rows: agencyPending, all: counts.agencyListings },
+    { key: "owner", heading: t("review.pendingOwnerListings"), rows: ownerPending, all: counts.ownerListings },
+  ] as const;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
@@ -97,137 +239,27 @@ export default async function AdminReviewPage() {
         </Card>
       )}
 
-      {/* Agency listings awaiting publish */}
-      {pendingListings.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-            {t("review.pendingListings")} ({pendingListings.length})
-          </h2>
-          <ul className="mt-3 space-y-3">
-            {pendingListings.map((l) => {
-              const isOwner = !l.agencyId;
-              const first = isOwner && isOwnersFirstListing(publishedCount.get(l.createdById) ?? 0);
-              const edited = l.publishedAt != null;
-              const photos = images.filter((i) => i.propertyId === l.propertyId);
-              return (
-                <li key={l.id}>
-                  <Card className="space-y-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {isOwner && (
-                        <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-                          {tr("ownerListing")}
-                        </span>
-                      )}
-                      {first && (
-                        <span title={tr("firstTip")} className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                          ⚑ {tr("ownerFirst")}
-                        </span>
-                      )}
-                      {edited && (
-                        <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-950 dark:text-sky-200">
-                          {tr("editOfReviewed")}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="grid gap-4 lg:grid-cols-2">
-                      <div className="min-w-0 space-y-2">
-                        <p className="font-medium text-stone-900 dark:text-stone-100">
-                          {localName(locale, l.property.titleEn, l.property.titleAr)}
-                        </p>
-                        <p className="text-sm text-stone-500 dark:text-stone-400">
-                          {l.listingType === "SALE" ? tp("sale") : tp("rent")} ·{" "}
-                          {formatOMRWhole(decimalToNumber(l.price)!, locale)} ·{" "}
-                          {te(`propertyType.${l.property.type}`)} ·{" "}
-                          {localName(locale, l.property.neighborhood.nameEn, l.property.neighborhood.nameAr)}
-                          {l.agency && (
-                            <span className="ms-2">
-                              · {localName(locale, l.agency.nameEn, l.agency.nameAr)}
-                            </span>
-                          )}
-                        </p>
-                        <div className="rounded-lg bg-stone-50 p-3 text-sm dark:bg-stone-800">
-                          <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{tr("seller")}</p>
-                          <p className="text-stone-900 dark:text-stone-100">{l.createdBy.name ?? l.createdBy.email}</p>
-                          <p className="break-all text-stone-600 dark:text-stone-300" dir="ltr">{l.createdBy.email}</p>
-                          {l.createdBy.phone && (
-                            <p className="text-stone-600 dark:text-stone-300">
-                              <bdi dir="ltr">{l.createdBy.phone}</bdi>
-                              {isOwner && l.createdBy.phoneVerifiedAt && (
-                                <span title={tr("phoneTip")} className="ms-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                  {tr("phoneVerified")}
-                                </span>
-                              )}
-                            </p>
-                          )}
-                        </div>
-                        {(l.property.descriptionEn || l.property.descriptionAr) && (
-                          <details className="text-sm text-stone-600 dark:text-stone-300">
-                            <summary className="cursor-pointer text-teal-800 dark:text-teal-300">
-                              {(l.property.descriptionEn ?? l.property.descriptionAr ?? "").slice(0, 80)}…
-                            </summary>
-                            {l.property.descriptionEn && <p className="mt-2 whitespace-pre-line" dir="ltr">{l.property.descriptionEn}</p>}
-                            {l.property.descriptionAr && <p className="mt-2 whitespace-pre-line" dir="rtl">{l.property.descriptionAr}</p>}
-                          </details>
-                        )}
-                      </div>
-
-                      <div className="min-w-0 space-y-3">
-                        <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{tr("photos")}</p>
-                        {photos.length === 0 ? (
-                          <p className="text-sm text-stone-500 dark:text-stone-400">
-                            {tr("noPhotos")} {isOwner && tr("noPhotosLeft")}
-                          </p>
-                        ) : (
-                          <ul className="grid grid-cols-3 gap-2">
-                            {photos.map((img) => (
-                              <li key={img.id} className="min-w-0">
-                                <a href={`/api/images/${img.storagePath}`} target="_blank" rel="noopener noreferrer">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={`/api/images/${img.storagePath}`} alt={img.altEn ?? ""} className="aspect-square w-full rounded-lg object-cover ring-1 ring-stone-200 dark:ring-stone-700" />
-                                </a>
-                                <form action={removeReviewPhoto}>
-                                  <input type="hidden" name="id" value={img.id} />
-                                  <button className="mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950">
-                                    {tr("removePhoto")}
-                                  </button>
-                                </form>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-
-                        <form action={approveListing}>
-                          <input type="hidden" name="id" value={l.id} />
-                          <button className="min-h-11 w-full rounded-lg bg-teal-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700 active:bg-teal-900">
-                            {t("review.publish")}
-                          </button>
-                        </form>
-                        <form action={rejectListing} className="space-y-2 border-t border-stone-200 pt-3 dark:border-stone-800">
-                          <input type="hidden" name="id" value={l.id} />
-                          <label htmlFor={`note-${l.id}`} className="block text-xs font-medium text-stone-600 dark:text-stone-300">{tr("rejectReason")}</label>
-                          <textarea id={`note-${l.id}`} name="note" rows={2} maxLength={REVIEW_NOTE_MAX}
-                            className="block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-teal-700 dark:bg-stone-900 dark:text-stone-100 dark:ring-stone-700" />
-                          <button className="min-h-11 w-full rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 ring-1 ring-stone-300 hover:bg-stone-100 active:bg-stone-200 dark:bg-stone-900 dark:text-rose-400 dark:ring-stone-700 dark:hover:bg-stone-800">
-                            {t("review.reject")}
-                          </button>
-                        </form>
-                      </div>
-                    </div>
-                  </Card>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+      {/* Listings awaiting publish: agency listings, then private-owner listings */}
+      {pendingSections.map(
+        (sec) =>
+          sec.rows.length > 0 && (
+            <section key={sec.key} className="mt-8">
+              <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
+                {sec.heading} ({sec.all})
+              </h2>
+              {countNote(sec.rows.length, sec.all)}
+              <ul className="mt-3 space-y-3">{sec.rows.map(listingCard)}</ul>
+            </section>
+          ),
       )}
 
       {/* User-submitted properties awaiting verification */}
       {unverifiedProps.length > 0 && (
         <section className="mt-8">
           <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-            {t("review.unverifiedProperties")} ({unverifiedProps.length})
+            {t("review.unverifiedProperties")} ({counts.properties})
           </h2>
+          {countNote(unverifiedProps.length, counts.properties)}
           <ul className="mt-3 space-y-3">
             {unverifiedProps.map((p) => (
               <li key={p.id}>
@@ -275,8 +307,9 @@ export default async function AdminReviewPage() {
       {unverifiedStats.length > 0 && (
         <section className="mt-8">
           <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-            {t("review.unverifiedStats")} ({unverifiedStats.length})
+            {t("review.unverifiedStats")} ({counts.stats})
           </h2>
+          {countNote(unverifiedStats.length, counts.stats)}
           <ul className="mt-3 space-y-3">
             {unverifiedStats.map((s) => {
               const scope = s.neighborhood

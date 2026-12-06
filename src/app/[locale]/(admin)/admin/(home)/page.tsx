@@ -6,6 +6,7 @@ import { enforceAdminPage } from "@/lib/require-admin";
 import { getFreeLaunch } from "@/lib/siteSettings";
 import { countFlaggedEvents7d } from "@/lib/payments/core";
 import { countLiveCampaigns } from "@/lib/ads/core";
+import { countReviewQueue } from "@/lib/db/reviewQueue";
 
 export async function generateMetadata() {
   const t = await getTranslations("admin");
@@ -19,9 +20,7 @@ export default async function AdminHome() {
     statCount,
     propCount,
     listingCount,
-    pendingListings,
-    unverifiedProps,
-    unverifiedStats,
+    reviewQueue,
     agencyCount,
     pendingAgencies,
     newInquiries,
@@ -36,9 +35,8 @@ export default async function AdminHome() {
     prisma.marketStat.count(),
     prisma.property.count(),
     prisma.listing.count(),
-    prisma.listing.count({ where: { status: "PENDING_REVIEW" } }),
-    prisma.property.count({ where: { provenance: "USER_SUBMITTED", verifiedAt: null } }),
-    prisma.marketStat.count({ where: { provenance: "USER_SUBMITTED", verifiedAt: null } }),
+    // The same count the review page heads its lists with.
+    countReviewQueue(),
     prisma.agency.count(),
     prisma.agency.count({ where: { isApproved: false } }),
     prisma.inquiry.count({ where: { status: "NEW" } }),
@@ -50,7 +48,7 @@ export default async function AdminHome() {
     countLiveCampaigns(),
   ]);
 
-  const reviewCount = pendingListings + unverifiedProps + unverifiedStats;
+  const reviewCount = reviewQueue.total;
 
   const sections: Array<{
     href: string;

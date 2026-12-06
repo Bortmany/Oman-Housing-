@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   sendEnquiryAction,
@@ -18,12 +18,12 @@ import {
 import {
   EmailField,
   PhoneField,
-  blockImpossibleSubmit,
   useEmailField,
   usePhoneField,
 } from "@/components/ui/ContactFields";
 import { Link } from "@/i18n/navigation";
 import { typedOr } from "@/lib/formValues";
+import { enquiryTextProblems, type EnquiryTextProblem } from "@/lib/enquiry";
 
 export type ListingOption = { id: string; label: string };
 
@@ -49,18 +49,44 @@ export function EnquiryCard({
     initialState,
   );
   const email = useEmailField(defaultEmail);
-  const phone = usePhoneField();
+  // A call-back number: an Omani landline is as good as a mobile here.
+  const phone = usePhoneField(undefined, "callback");
+  // Every box is driven by React state, so a rejected enquiry keeps the
+  // visitor's own words — nobody retypes a message because of an email typo.
+  const [name, setName] = useState(defaultName);
+  const [message, setMessage] = useState("");
+  // After the first send attempt, each box shows its own problem — and only
+  // while it still has one: fixing a box clears its red ring and note at once.
+  const [attempted, setAttempted] = useState(false);
 
   if (listings.length === 0) return null;
 
-  // Ring the specific box that failed, alongside the message text below.
-  const invalid = (name: string) =>
-    state.status === "error" && state.code === "invalid" && state.field === name;
+  const serverFields =
+    state.status === "error" && state.code === "invalid" ? (state.fields ?? []) : [];
+  const checking = attempted || serverFields.length > 0;
+  const text = enquiryTextProblems({ name, email: email.value, message });
+  const nameProblem = checking ? text.name : undefined;
+  const messageProblem = checking ? text.message : undefined;
+  const emailMissing = checking && text.email === "required";
 
-  // A rejected enquiry comes back with the visitor's own words in it — nobody
-  // retypes their message because the email had a typo. (The email and phone
-  // boxes are driven by React state, so they keep their text by themselves.)
+  const problemText = (field: "name" | "message", problem: EnquiryTextProblem | undefined) =>
+    problem === "required"
+      ? t(field === "name" ? "errors.nameRequired" : "errors.messageRequired")
+      : problem === "tooLong" && field === "message"
+        ? t("errors.messageTooLong")
+        : null;
+
   const typed = state.status === "error" ? state.values : undefined;
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    setAttempted(true);
+    email.setTouched(true);
+    phone.setTouched(true);
+    // Stop the send while any box still has a problem; each one says what.
+    if (Object.keys(text).length > 0 || email.problem !== null || phone.problem !== null) {
+      e.preventDefault();
+    }
+  }
 
   if (state.status === "sent") {
     return (
@@ -92,7 +118,7 @@ export function EnquiryCard({
 
       <form noValidate
         action={formAction}
-        onSubmit={(e) => blockImpossibleSubmit(e, [email, phone])}
+        onSubmit={onSubmit}
         className="mt-4 space-y-3"
       >
         {listings.length === 1 ? (
@@ -106,7 +132,7 @@ export function EnquiryCard({
               defaultValue={typedOr(typed, "listingId", listings[0].id)}
               disabled={pending}
               error={
-                invalid("listingId") ||
+                serverFields.includes("listingId") ||
                 (state.status === "error" && state.code === "unavailable")
               }
             >
@@ -133,13 +159,20 @@ export function EnquiryCard({
             <Input
               id="enq-name"
               name="name"
-              defaultValue={typedOr(typed, "name", defaultName)}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               placeholder={tc("examples.name")}
               maxLength={120}
               disabled={pending}
               required
-              error={invalid("name")}
+              error={!!nameProblem}
+              aria-describedby={nameProblem ? "enq-name-error" : undefined}
             />
+            {nameProblem && (
+              <FieldError>
+                <span id="enq-name-error">{problemText("name", nameProblem)}</span>
+              </FieldError>
+            )}
           </div>
           <EmailField
             id="enq-email"
@@ -147,7 +180,8 @@ export function EnquiryCard({
             field={email}
             disabled={pending}
             required
-            serverError={invalid("email")}
+            serverError={serverFields.includes("email") && text.email !== undefined}
+            otherError={emailMissing ? t("errors.emailRequired") : null}
           />
         </div>
 
@@ -157,7 +191,7 @@ export function EnquiryCard({
           field={phone}
           hint={t("phoneHint")}
           disabled={pending}
-          serverError={invalid("phone")}
+          serverError={serverFields.includes("phone") && phone.problem !== null}
         />
 
         <div>
@@ -165,23 +199,33 @@ export function EnquiryCard({
           <Textarea
             id="enq-message"
             name="message"
-            defaultValue={typedOr(typed, "message")}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
             rows={4}
             maxLength={1000}
             placeholder={t("messagePlaceholder")}
             disabled={pending}
             required
-            error={invalid("message")}
+            error={!!messageProblem}
+            aria-describedby={messageProblem ? "enq-message-error" : undefined}
           />
+          {messageProblem && (
+            <FieldError>
+              <span id="enq-message-error">{problemText("message", messageProblem)}</span>
+            </FieldError>
+          )}
         </div>
 
         <FieldError>
+          {/* Form-wide notes only: each box above names its own problem. */}
           {state.status === "error"
             ? state.code === "rateLimited"
               ? t("errors.rateLimited")
               : state.code === "unavailable"
                 ? t("errors.unavailable")
-                : t("errors.invalid")
+                : serverFields.includes("listingId")
+                  ? t("errors.invalid")
+                  : null
             : null}
         </FieldError>
 

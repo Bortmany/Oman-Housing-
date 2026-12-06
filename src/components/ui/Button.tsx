@@ -48,3 +48,26 @@ export function ButtonLink({
     />
   );
 }
+
+/**
+ * A button-styled link to a real file in public/ (a CSV template, a PDF).
+ * A plain <a>, NOT the locale-aware Link: that one adds /en or /ar in front,
+ * and files never live under a language (/en/templates/x.csv is a 404).
+ */
+export function ButtonFileLink({
+  variant = "primary",
+  className = "",
+  href,
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & {
+  variant?: Variant;
+  href: string;
+}) {
+  return (
+    <a
+      href={href}
+      className={`${base} ${variants[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
