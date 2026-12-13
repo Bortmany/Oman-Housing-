@@ -245,7 +245,7 @@ export function planSeedLogins(live: boolean, accounts: SeedAccounts): SeedLogin
       message: [
         `Seed stopped — nothing was written. An account already uses ${SEED_ADMIN_EMAIL} but is not an administrator.`,
         "The seed never gives administrator rights to an existing account (someone may have signed up with that address).",
-        "Check who made that account, then remove it or change its address, and run the seed again.",
+        "Fixing this needs a by-hand change in the database (ask a developer): find out who made that account, delete it or change its email address, then run the seed again. Nothing on the site's own screens can do it without an administrator.",
       ].join("\n"),
     };
   }

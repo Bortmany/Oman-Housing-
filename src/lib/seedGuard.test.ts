@@ -155,7 +155,10 @@ for (const live of [false, true]) {
   for (const role of ["USER", "AGENCY"] as const) {
     const p = planSeedLogins(live, { adminEmailRole: role, anyAdminExists: live, agencyLoginExists: false });
     expect(`${live ? "live" : "local"}: an existing ${role} at the admin address stops the run (never promoted)`, !p.ok);
-    if (!p.ok) expect("  ...and says nothing was written", p.message.includes("nothing was written"));
+    if (!p.ok) {
+      expect("  ...and says nothing was written", p.message.includes("nothing was written"));
+      expect("  ...and says honestly it needs a by-hand database fix", p.message.includes("by-hand change in the database"));
+    }
   }
 }
 {

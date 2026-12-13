@@ -177,6 +177,9 @@ class SeedStop extends Error {}
 /** Until the guard has said "local", treat the run as live (for how much
  *  of an unexpected error is shown). */
 let confirmedLocal = false;
+/** The address alone names this computer (the server has not confirmed it
+ *  yet) — used only to word a connection failure plainly. */
+let addressLocal = false;
 
 async function main() {
   // --- Live-site guard (src/lib/seedRun.ts, tested in seedGuard.test.ts) ----
@@ -187,6 +190,7 @@ async function main() {
   if (!envCheck.ok) throw new SeedStop(envCheck.message);
   let live = envCheck.live;
   if (!live) {
+    addressLocal = true;
     // The address says "this computer" — ask the server too, so a live
     // database tunnelled to a port here is not mistaken for a local one.
     const rows = await prisma.$queryRaw<{ addr: string | null }[]>`SELECT inet_server_addr()::text AS addr`;
@@ -738,9 +742,26 @@ main()
     } else {
       // Not confirmed local: only the error's type and code — a database
       // error's own text can quote the database address, password included.
+      // Prisma's connection errors keep their code in `errorCode`.
       const type = e instanceof Error ? e.name : typeof e;
-      const code = (e as { code?: unknown } | null)?.code;
-      console.error(`Seed failed: ${type}${typeof code === "string" ? ` (${code})` : ""}.`);
+      const err = e as { code?: unknown; errorCode?: unknown } | null;
+      const codes = [err?.code, err?.errorCode].filter(
+        (c, i, all): c is string => typeof c === "string" && all.indexOf(c) === i,
+      );
+      if (addressLocal && type === "PrismaClientInitializationError") {
+        // The address names this computer but the database didn't answer.
+        // Prisma 6 often leaves `errorCode` empty here, so the error's text
+        // is read (never printed) to pick the plain sentence.
+        const text = e instanceof Error ? e.message : "";
+        console.error(
+          codes.includes("P1001") || /can't reach database server/i.test(text)
+            ? "Seed failed: can't reach the database on this computer. Is Postgres running? (check with: pg_isready)"
+            : codes.includes("P1003") || /database .* does not exist/i.test(text)
+              ? "Seed failed: Postgres is running on this computer, but the database named in DATABASE_URL doesn't exist yet. Create it, then run `npx prisma migrate deploy`."
+              : "Seed failed: couldn't connect to the database on this computer. Is Postgres running, and are the database name and user in DATABASE_URL right? (check with: pg_isready)",
+        );
+      }
+      console.error(`Seed failed: ${type}${codes.length ? ` (${codes.join(", ")})` : ""}.`);
     }
     process.exitCode = 1;
   })
