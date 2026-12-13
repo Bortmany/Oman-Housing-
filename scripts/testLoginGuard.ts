@@ -17,10 +17,17 @@ export type GuardResult =
   | { ok: true; host: string; database: string }
   | { ok: false; reason: string };
 
+/** The database name is printed only when it is plainly a name. A password
+ *  with an unescaped "/" or "@" can end up inside the parsed name, so anything
+ *  else is shown as "unreadable". */
+function safeName(database: string): string {
+  return /^[A-Za-z0-9_-]+$/.test(database) ? database : "unreadable";
+}
+
 function refuse(database: string, check: string, why: string): GuardResult {
   return {
     ok: false,
-    reason: `Test login refused (database "${database || "unknown"}"), ${check}: ${why}`,
+    reason: `Test login refused (database "${safeName(database)}"), ${check}: ${why}`,
   };
 }
 
@@ -52,7 +59,7 @@ export function checkLocalTestDatabase(env: Record<string, string | undefined>):
     }
   }
 
-  if (env.NODE_ENV === "production") {
+  if ((env.NODE_ENV ?? "").trim().toLowerCase() === "production") {
     return refuse(database, "check 2 (not production)", 'NODE_ENV is "production". Test logins are only made locally.');
   }
 
@@ -72,7 +79,9 @@ export function checkLocalTestDatabase(env: Record<string, string | undefined>):
     return refuse(
       database,
       "check 1 (address on this Mac)",
-      `the database host "${host || "none"}" is not localhost, 127.0.0.1 or ::1.`,
+      // The host itself is not printed: in a garbled address it can hold part
+      // of the password.
+      "the database host is not localhost, 127.0.0.1 or ::1.",
     );
   }
 

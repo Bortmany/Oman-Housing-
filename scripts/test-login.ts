@@ -56,6 +56,7 @@ async function main() {
     if (problem) stop(problem);
   }
 
+  // One client for everything: check 4 and every write go through it.
   const prisma = new PrismaClient();
   try {
     // Check 4: the server itself confirms it is on this Mac.
@@ -106,9 +107,9 @@ async function main() {
 }
 
 main().catch((err) => {
-  // Prisma errors can quote the connection address; blank out any address
-  // before showing the message, so a password in it never reaches the screen.
-  const message = err instanceof Error ? err.message : String(err);
-  console.error(`Test login failed: ${message.replace(/postgres(ql)?:\/\/\S+/gi, "<database address hidden>")}`);
+  // Only the error's type and code: a message can quote the database address.
+  const type = err instanceof Error ? err.name : typeof err;
+  const code = (err as { code?: unknown } | null)?.code;
+  console.error(`Test login failed: ${type}${typeof code === "string" ? ` (${code})` : ""}.`);
   process.exit(1);
 });

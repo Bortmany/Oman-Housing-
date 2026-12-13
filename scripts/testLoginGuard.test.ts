@@ -36,6 +36,20 @@ refuses("a network host", { DATABASE_URL: url("10.0.0.5", "opip_dev") }, "check 
 refuses("a host= override", { DATABASE_URL: url("localhost", "opip", "?host=/var/run/postgresql") }, "check 1");
 refuses("a missing address", {}, "check 1");
 refuses("an unparsable address", { DATABASE_URL: "not a url" }, "check 1");
+{
+  const r = checkLocalTestDatabase({ DATABASE_URL: "postgres://u:Pw9q/Zx7k@localhost/opip" });
+  expect("a distinctive slashed password leaks no piece", !r.ok && !r.reason.includes("Pw9q") && !r.reason.includes("Zx7k"));
+}
+refuses("production mode in capitals", { DATABASE_URL: url("localhost", "opip"), NODE_ENV: " PRODUCTION " }, "check 2");
+{
+  // A password with an unescaped "/" spills into the parsed host and name.
+  const r = checkLocalTestDatabase({ DATABASE_URL: "postgres://u:12/34@localhost/opip" });
+  expect("a password with a slash is refused", !r.ok);
+  if (!r.ok) {
+    expect("  ...and its pieces are not shown", !r.reason.includes("34") && !r.reason.includes("12/"));
+    expect("  ...the name shows as unreadable", r.reason.includes('"unreadable"'));
+  }
+}
 refuses("production mode", { DATABASE_URL: url("localhost", "opip"), NODE_ENV: "production" }, "check 2");
 
 // Allowed.
