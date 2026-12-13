@@ -80,6 +80,12 @@ npm run dev                   # http://localhost:3000
 Sign in as `admin@example.com` with the password you set in
 `SEED_ADMIN_PASSWORD` to reach the admin screens.
 
+The seed refuses to write to the live site unless
+`SEED_LIVE_CONFIRM=first-time-setup` is set for that one run (steps in
+`GO-LIVE.md`); on this computer it needs nothing extra. It never gives
+administrator rights to an existing account, and re-running it never changes
+an existing account's password.
+
 ## Tech
 
 Next.js 16 (App Router) · TypeScript · Tailwind v4 · PostgreSQL + Prisma 6 ·

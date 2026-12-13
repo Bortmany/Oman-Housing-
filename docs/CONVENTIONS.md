@@ -169,6 +169,22 @@ Dev-server smoke checks: `/en` 200 · `/ar` contains `dir="rtl"` ·
 
 Seeded admin login: `admin@example.com` / the `SEED_ADMIN_PASSWORD` from `.env`.
 
+**The seed's live-site guard** (`checkSeedRun` / `planSeedLogins` in
+`src/lib/seedRun.ts`, tested in `src/lib/seedGuard.test.ts`). A run counts as
+LIVE when the database address is not confidently this computer (the shared
+rule in `src/lib/localDatabase.ts`, also used by `npm run test:login`: only
+`localhost`, `127.0.0.1` or `::1`, no `host=`/`hostaddr=` setting; lookalikes,
+odd `@`s and unreadable addresses count as live), or `NODE_ENV` is
+`production`, or a Railway variable is present (`RAILWAY_PROJECT_ID`,
+`RAILWAY_ENVIRONMENT_NAME` and the rest in `RAILWAY_MARKERS`), or the database
+server itself reports a non-loopback address. A live run stops before writing
+anything unless `SEED_LIVE_CONFIRM=first-time-setup` is set; the message names
+the database and host but never the address's password or the seed password.
+Logins: an existing non-admin `admin@example.com` stops the seed everywhere
+(never promoted); on a live run the sample agency login is never created, and
+once any administrator exists no login is created at all. Re-seeding never
+changes an existing account's password. Local and test runs need nothing new.
+
 ## Deploy (Railway, matching the owner's other apps)
 
 - Pre-deploy command: `npx prisma migrate deploy` (applies the committed
@@ -177,9 +193,13 @@ Seeded admin login: `admin@example.com` / the `SEED_ADMIN_PASSWORD` from `.env`.
 - Volume mounted at `/data`, env `DATA_DIR=/data`
 - Env vars:
   - `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` (public app URL; the only base for sitemap, robots, canonical, language and share links: `src/lib/siteUrl.ts`), `DATA_DIR`
-  - `SEED_ADMIN_PASSWORD` — password given to the seeded `admin@example.com`
-    and `agency@example.com` logins by `npm run db:seed`; set a strong one
-    before seeding, then remove/rotate those demo accounts before launch.
+  - `SEED_ADMIN_PASSWORD` — password given to the logins `npm run db:seed`
+    creates: `admin@example.com` (and, locally only, `agency@example.com`).
+    At least 12 characters. Needed only when the seed creates a login.
+  - `SEED_LIVE_CONFIRM` — must be exactly `first-time-setup` for the seed to
+    run against the live site (see "The seed's live-site guard" above). Set
+    it and a strong `SEED_ADMIN_PASSWORD` for the one first-setup run, then
+    delete BOTH straight afterwards (GO-LIVE.md). Never needed locally.
   - `TRUST_PROXY_HEADERS="true"` — tells the app the `X-Forwarded-For` header
     is trustworthy (true on Railway) so rate limits count per real visitor
     IP. Leave unset locally. `TRUSTED_PROXY_HOPS` (default 1) is how many

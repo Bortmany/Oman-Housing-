@@ -2,32 +2,26 @@
 // known passwords, so it must only ever touch a database on this machine.
 // Pure and free of side effects (no .env loading, no database) so
 // scripts/testLoginGuard.test.ts can check it directly. Shape copied from
-// InvestIQ's tests/e2e/local-db-guard.ts.
+// InvestIQ's tests/e2e/local-db-guard.ts. The "is this address on this
+// computer" rule itself is shared with the seed: src/lib/localDatabase.ts.
 //
 // A refusal names the database and the check that failed. It never shows the
 // address itself, so the password part of DATABASE_URL can't leak.
-
-const LOCAL_DB_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
-
-/** What the server may answer to `SELECT inet_server_addr()` for a local
- *  database: nothing (a socket connection), or the loopback address. */
-const LOCAL_SERVER_ADDRS = new Set(["", "127.0.0.1", "::1"]);
+import {
+  inspectDatabaseAddress,
+  isProductionMode,
+  printableName,
+  serverAddressIsLocal,
+} from "../src/lib/localDatabase";
 
 export type GuardResult =
   | { ok: true; host: string; database: string }
   | { ok: false; reason: string };
 
-/** The database name is printed only when it is plainly a name. A password
- *  with an unescaped "/" or "@" can end up inside the parsed name, so anything
- *  else is shown as "unreadable". */
-function safeName(database: string): string {
-  return /^[A-Za-z0-9_-]+$/.test(database) ? database : "unreadable";
-}
-
 function refuse(database: string, check: string, why: string): GuardResult {
   return {
     ok: false,
-    reason: `Test login refused (database "${safeName(database)}"), ${check}: ${why}`,
+    reason: `Test login refused (database "${printableName(database)}"), ${check}: ${why}`,
   };
 }
 
@@ -44,38 +38,25 @@ export function isAllowedDatabaseName(name: string): boolean {
  * given.
  */
 export function checkLocalTestDatabase(env: Record<string, string | undefined>): GuardResult {
-  let url: URL | null = null;
-  try {
-    url = new URL(env.DATABASE_URL ?? "");
-  } catch {
-    url = null;
-  }
-  let database = "";
-  if (url) {
-    try {
-      database = decodeURIComponent(url.pathname.replace(/^\//, ""));
-    } catch {
-      database = "";
-    }
-  }
+  const address = inspectDatabaseAddress(env.DATABASE_URL);
+  const { database, host } = address;
 
-  if ((env.NODE_ENV ?? "").trim().toLowerCase() === "production") {
+  if (isProductionMode(env.NODE_ENV)) {
     return refuse(database, "check 2 (not production)", 'NODE_ENV is "production". Test logins are only made locally.');
   }
 
   // Check 1 — address on this Mac.
-  if (!url || !/^postgres(ql)?:$/.test(url.protocol)) {
+  if (!address.readable) {
     return refuse(database, "check 1 (address on this Mac)", "DATABASE_URL is missing or not a postgres address.");
   }
-  if (url.searchParams.has("host") || url.searchParams.has("hostaddr")) {
+  if (address.hostOverride) {
     return refuse(
       database,
       "check 1 (address on this Mac)",
       "DATABASE_URL overrides the host in its settings, so where it connects can't be confirmed.",
     );
   }
-  const host = url.hostname;
-  if (!LOCAL_DB_HOSTS.has(host)) {
+  if (!address.local) {
     return refuse(
       database,
       "check 1 (address on this Mac)",
@@ -103,8 +84,8 @@ export function checkLocalTestDatabase(env: Record<string, string | undefined>):
  * anything else (e.g. a live database tunnelled to a port here) is refused.
  */
 export function checkServerAddress(raw: unknown, database: string): GuardResult {
-  const addr = raw == null ? "" : String(raw).trim().replace(/\/(32|128)$/, "");
-  if (LOCAL_SERVER_ADDRS.has(addr)) return { ok: true, host: addr, database };
+  const { local, addr } = serverAddressIsLocal(raw);
+  if (local) return { ok: true, host: addr, database };
   return refuse(
     database,
     "check 4 (server confirms it is local)",
