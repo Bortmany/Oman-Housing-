@@ -35,6 +35,12 @@ refuses("the Railway internal host", { DATABASE_URL: url("postgres.railway.inter
 refuses("a network host", { DATABASE_URL: url("10.0.0.5", "opip_dev") }, "check 1");
 refuses("a host= override", { DATABASE_URL: url("localhost", "opip", "?host=/var/run/postgresql") }, "check 1");
 refuses("a missing address", {}, "check 1");
+// Ways of dressing up another computer as "localhost".
+refuses("a lookalike host", { DATABASE_URL: "postgresql://u:p@localhost.evil.com:5432/opip" }, "check 1");
+refuses("a second @ in the address", { DATABASE_URL: "postgresql://u:p@localhost@evil.com:5432/opip" }, "check 1");
+refuses("a port before an @", { DATABASE_URL: "postgresql://u:p@localhost:5432@evil.com/opip" }, "check 1");
+refuses("a trailing-dot host", { DATABASE_URL: "postgresql://u:p@localhost.:5432/opip" }, "check 1");
+refuses("a percent-encoded host= override", { DATABASE_URL: "postgresql://u:p@localhost:5432/opip?%68ost=evil.com" }, "check 1");
 refuses("an unparsable address", { DATABASE_URL: "not a url" }, "check 1");
 {
   const r = checkLocalTestDatabase({ DATABASE_URL: "postgres://u:Pw9q/Zx7k@localhost/opip" });
