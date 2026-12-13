@@ -2,7 +2,13 @@ import { PrismaClient, PropertyType, OwnershipEligibility } from "@prisma/client
 import bcrypt from "bcryptjs";
 import {
   atPositionWhere,
+  checkSeedPassword,
+  checkSeedRun,
+  planSeedLogins,
   previousSeedPositions,
+  SEED_ADMIN_EMAIL,
+  SEED_AGENCY_EMAIL,
+  SEED_PASSWORD_NOTE,
   seedSummary,
 } from "../src/lib/seedRun";
 
@@ -165,31 +171,72 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
-async function main() {
-  console.log("Seeding…");
+/** Stop with a plain message, before (or instead of) any write. */
+class SeedStop extends Error {}
 
-  // --- Admin user -----------------------------------------------------------
-  // This password is used for BOTH the seeded admin and the sample agency
-  // login below. Refuse to seed with a missing, placeholder, or short
-  // password — otherwise those two public logins would be easy to guess.
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
-  if (!adminPassword || adminPassword === "change-me" || adminPassword.length < 12) {
-    throw new Error(
-      "SEED_ADMIN_PASSWORD is missing or still the \"change-me\" placeholder. " +
-        "Set a strong password (at least 12 characters) in .env before seeding — " +
-        "it protects both the admin and the sample agency login.",
-    );
+/** Until the guard has said "local", treat the run as live (for how much
+ *  of an unexpected error is shown). */
+let confirmedLocal = false;
+/** The address alone names this computer (the server has not confirmed it
+ *  yet) — used only to word a connection failure plainly. */
+let addressLocal = false;
+
+async function main() {
+  // --- Live-site guard (src/lib/seedRun.ts, tested in seedGuard.test.ts) ----
+  // Everything below runs BEFORE the first write. A live run (another
+  // computer's database, production mode, or a Railway setting) needs
+  // SEED_LIVE_CONFIRM=first-time-setup; local runs need nothing new.
+  const envCheck = checkSeedRun(process.env);
+  if (!envCheck.ok) throw new SeedStop(envCheck.message);
+  let live = envCheck.live;
+  if (!live) {
+    addressLocal = true;
+    // The address says "this computer" — ask the server too, so a live
+    // database tunnelled to a port here is not mistaken for a local one.
+    const rows = await prisma.$queryRaw<{ addr: string | null }[]>`SELECT inet_server_addr()::text AS addr`;
+    const serverCheck = checkSeedRun(process.env, rows[0]?.addr ?? null);
+    if (!serverCheck.ok) throw new SeedStop(serverCheck.message);
+    live = serverCheck.live;
   }
-  await prisma.user.upsert({
-    where: { email: "admin@example.com" },
-    update: { role: "ADMIN" },
-    create: {
-      email: "admin@example.com",
-      name: "Owner",
-      role: "ADMIN",
-      passwordHash: await bcrypt.hash(adminPassword, 10),
-    },
+  confirmedLocal = !live;
+  console.log(live ? "Seeding the LIVE site (confirmed with SEED_LIVE_CONFIRM)…" : "Seeding…");
+
+  // --- Logins ----------------------------------------------------------------
+  // Never give administrator rights to an existing account; on a live run,
+  // create no login once any administrator exists, and never the sample
+  // agency login.
+  const adminEmailUser = await prisma.user.findUnique({
+    where: { email: SEED_ADMIN_EMAIL },
+    select: { role: true },
   });
+  const plan = planSeedLogins(live, {
+    adminEmailRole: adminEmailUser?.role ?? null,
+    anyAdminExists: (await prisma.user.count({ where: { role: "ADMIN" } })) > 0,
+    agencyLoginExists: (await prisma.user.count({ where: { email: SEED_AGENCY_EMAIL } })) > 0,
+  });
+  if (!plan.ok) throw new SeedStop(plan.message);
+
+  // The password protects whichever logins this run creates. It is needed
+  // only when a login is created — a re-run that creates none (e.g. after
+  // SEED_ADMIN_PASSWORD was deleted from Railway, as GO-LIVE.md asks) still
+  // runs the sample-data repairs.
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (plan.createAdmin || plan.createAgencyLogin) {
+    const problem = checkSeedPassword(adminPassword);
+    if (problem) throw new SeedStop(problem);
+  }
+
+  // --- Admin user (first write) ----------------------------------------------
+  if (plan.createAdmin) {
+    await prisma.user.create({
+      data: {
+        email: SEED_ADMIN_EMAIL,
+        name: "Owner",
+        role: "ADMIN",
+        passwordHash: await bcrypt.hash(adminPassword as string, 10),
+      },
+    });
+  }
 
   // --- Locations -------------------------------------------------------------
   const govIds = new Map<string, string>();
@@ -439,10 +486,19 @@ async function main() {
   // carry both a SALE and a RENT listing. Prices are scaled from the same
   // neighborhood baselines as the market stats so the numbers reconcile.
   // Everything is honestly labeled sample data — never VERIFIED/OFFICIAL_STAT.
-  const admin = await prisma.user.findUnique({
-    where: { email: "admin@example.com" },
-    select: { id: true },
-  });
+  // Recorded as the sample listings' creator: the seeded administrator, or —
+  // if its address was changed later, as GO-LIVE.md suggests — the first
+  // administrator. Only ever an account that is already an administrator.
+  const admin =
+    (await prisma.user.findFirst({
+      where: { email: SEED_ADMIN_EMAIL, role: "ADMIN" },
+      select: { id: true },
+    })) ??
+    (await prisma.user.findFirst({
+      where: { role: "ADMIN" },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    }));
   // Only the seed's own sample homes — never attach sample listings or
   // valuations to a real property added through the app.
   const allProps = await prisma.property.findMany({
@@ -589,20 +645,20 @@ async function main() {
     data: { phone: SAMPLE_AGENCY_PHONE },
   });
 
-  const agencyLoginExisted =
-    (await prisma.user.count({ where: { email: "agency@example.com" } })) > 0;
-  await prisma.user.upsert({
-    where: { email: "agency@example.com" },
-    update: {},
-    create: {
-      name: "Bay Estates Team",
-      email: "agency@example.com",
-      passwordHash: await bcrypt.hash(adminPassword, 10),
-      role: "AGENCY",
-      tier: "PREMIUM",
-      agencyId: agency.id,
-    },
-  });
+  // The sample agency login: local runs only (planSeedLogins never asks for
+  // it on a live run), and never touching an existing account.
+  if (plan.createAgencyLogin) {
+    await prisma.user.create({
+      data: {
+        name: "Bay Estates Team",
+        email: SEED_AGENCY_EMAIL,
+        passwordHash: await bcrypt.hash(adminPassword as string, 10),
+        role: "AGENCY",
+        tier: "PREMIUM",
+        agencyId: agency.id,
+      },
+    });
+  }
 
   // Hand the agency one live SAMPLE listing so its portal isn't empty — only
   // once (a re-run must not hand over another), and never a real listing.
@@ -658,8 +714,9 @@ async function main() {
       properties: propCount,
       listings: listingCount,
       valuations: valuationCount,
+      adminLoginCreated: plan.createAdmin,
       agencyCreated: !agencyExisted,
-      agencyLoginCreated: !agencyLoginExisted,
+      agencyLoginCreated: plan.createAgencyLogin,
       agencyPhoneFixed: agencyPhoneFixed.count > 0,
       agencyListingHandedOver,
       enquiryCreated,
@@ -672,11 +729,40 @@ async function main() {
       movedHomes: movedProps,
     }),
   );
+  for (const note of plan.notes) console.log(note);
+  console.log(SEED_PASSWORD_NOTE);
 }
 
 main()
   .catch((e) => {
-    console.error(e);
-    process.exit(1);
+    if (e instanceof SeedStop) {
+      console.error(e.message);
+    } else if (confirmedLocal) {
+      console.error(e);
+    } else {
+      // Not confirmed local: only the error's type and code — a database
+      // error's own text can quote the database address, password included.
+      // Prisma's connection errors keep their code in `errorCode`.
+      const type = e instanceof Error ? e.name : typeof e;
+      const err = e as { code?: unknown; errorCode?: unknown } | null;
+      const codes = [err?.code, err?.errorCode].filter(
+        (c, i, all): c is string => typeof c === "string" && all.indexOf(c) === i,
+      );
+      if (addressLocal && type === "PrismaClientInitializationError") {
+        // The address names this computer but the database didn't answer.
+        // Prisma 6 often leaves `errorCode` empty here, so the error's text
+        // is read (never printed) to pick the plain sentence.
+        const text = e instanceof Error ? e.message : "";
+        console.error(
+          codes.includes("P1001") || /can't reach database server/i.test(text)
+            ? "Seed failed: can't reach the database on this computer. Is Postgres running? (check with: pg_isready)"
+            : codes.includes("P1003") || /database .* does not exist/i.test(text)
+              ? "Seed failed: Postgres is running on this computer, but the database named in DATABASE_URL doesn't exist yet. Create it, then run `npx prisma migrate deploy`."
+              : "Seed failed: couldn't connect to the database on this computer. Is Postgres running, and are the database name and user in DATABASE_URL right? (check with: pg_isready)",
+        );
+      }
+      console.error(`Seed failed: ${type}${codes.length ? ` (${codes.join(", ")})` : ""}.`);
+    }
+    process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());
